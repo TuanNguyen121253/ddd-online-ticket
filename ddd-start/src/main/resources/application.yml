@@ -1,2 +1,36 @@
 server:
   port: 1122
+  tomcat:
+    threads:
+      max: 10
+
+spring:
+  application:
+    name: ddd-online-ticket
+
+resilience4j.ratelimiter:
+  instances:
+    # Unique name referenced in code via @RateLimiter(name = "backendA")
+    backendA:
+      # Maximum number of requests (permits) allowed within one refresh period of limitRefreshPeriod.
+      limitForPeriod: 3
+
+      # Time window after which available permits reset back to limitForPeriod.
+      # When limitRefreshPerios: 1s, together with limitForPeriod, this enforces number of requests/second (RPS) cap.
+      limitRefreshPeriod: 10s
+      # limitForPeriod: 3 & limitRefreshPeriod: 10s: 3 requests per 10s can pass through.
+
+      # How long a thread waits for a permit before failing with RequestNotPermitted.
+      # 0 = Fail immediately (fail-fast). Best for high-traffic ticket flash sales so threads don't pile up and exhaust server memory.
+      timeoutDuration: 0
+
+      # Exposes rate limiter status to Spring Boot Actuator (/actuator/health) for monitoring.
+      registerHealthIndicator: true
+
+      # Number of recent rate-limiter events (permitted/rejected calls) kept in memory ring buffer for metrics/debugging.
+      eventConsumerBufferSize: 100
+
+    backendB:
+      limitForPeriod: 6
+      limitRefreshPeriod: 500ms
+      timeoutDuration: 3s

@@ -42,5 +42,23 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
+
+        <!-- Resilience4j: Protects the system under High Traffic & High Concurrency via RateLimiter (traffic throttling)
+            and CircuitBreaker (fail-fast fault tolerance)
+        - source : https://mvnrepository.com/artifact/io.github.resilience4j/resilience4j-spring-boot3
+        - document: https://resilience4j.readme.io/docs/getting-started -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-spring-boot3</artifactId>
+            <version>2.3.0</version>
+        </dependency>
+
+        <!-- Spring AOP: REQUIRED for Resilience4j annotations (@RateLimiter, @CircuitBreaker) to intercept method calls
+            via proxies; without this, annotations are silently ignored -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
     </dependencies>
+
 </project>
