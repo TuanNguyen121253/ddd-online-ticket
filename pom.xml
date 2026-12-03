@@ -29,8 +29,7 @@
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
-                <!-- Spring Boot 3.4+ is required to support Java 23 bytecode -->
-                <version>3.4.5</version>
+                <version>3.3.5</version>
                 <scope>import</scope>
                 <type>pom</type>
             </dependency>
@@ -58,6 +57,14 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+
+        <!-- Source: https://mvnrepository.com/artifact/org.springframework.boot/spring-boot-starter-actuator
+            Monitor and manage application via management in .yml
+         -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
     </dependencies>
 

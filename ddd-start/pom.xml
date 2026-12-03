@@ -12,10 +12,9 @@
     <artifactId>ddd-start</artifactId>
 
     <properties>
-        <!-- Target Java 23 bytecode on Java 25 JDK -->
-        <maven.compiler.source>23</maven.compiler.source>
-        <maven.compiler.target>23</maven.compiler.target>
-        <maven.compiler.release>23</maven.compiler.release>
+        <!-- Target Java 21 bytecode  -->
+        <maven.compiler.source>21</maven.compiler.source>
+        <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
