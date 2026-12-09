@@ -1,0 +1,39 @@
+version: '3.2'
+
+networks:
+  pre-event-network:
+    driver: bridge
+
+services:
+  # ---------------------------------------------------------------------------
+  # MySQL 8.0 - primary relational database (tickets, ticket details).
+  # ---------------------------------------------------------------------------
+  mysql:
+    image: mysql:8.0
+    container_name: pre-event-mysql
+    volumes:
+      # Persist DB files on the host so data survives container restarts.
+      - ./data/db_data:/var/lib/mysql
+      # Any *.sql / *.sh in this folder runs ONCE on first start (empty data dir).
+      # Here: mysql/init/ticket_init.sql creates the schema and seeds tickets.
+      - type: bind
+        source: ./mysql/init
+        target: /docker-entrypoint-initdb.d/
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
+    # Enable Vietnamese in mysql
+    command: [
+      '--character-set-server=utf8mb4',
+      '--collation-server=utf8mb4_unicode_ci',
+      '--skip-character-set-client-handshake'  # Buộc tất cả kết nối sử dụng utf8mb4
+    ]
+    environment:
+      MYSQL_ROOT_PASSWORD: root1234   # root login (dev only!)
+      MYSQL_DATABASE: vetautet        # database auto-created on first start
+      # NOTE: MYSQL_PASSWORD has no effect without MYSQL_USER; the app logs in as root.
+      MYSQL_PASSWORD: root1234
+    ports:
+      - "3316:3306"   # host 3316 -> container 3306 (avoids clashing with a local MySQL)
+    networks:
+      - pre-event-network
+
