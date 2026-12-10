@@ -17,108 +17,128 @@ This project follows a **Pragmatic Layered Domain-Driven Design (DDD)** architec
 ### Compile-Time Dependency Graph (`A ──► B` means *A depends on B*)
 
 ```text
-┌───────────────────┐
-│   start module    │  (Bootstrap & Configuration)
-└─────────┬─────────┘
-          │
-          ▼
-┌───────────────────┐
-│ controller module │  (HTTP / REST Adapter)
-└─────────┬─────────┘
-          │
-          ▼
-┌───────────────────┐
-│application module │  (Use Cases, Cache Orchestration, DTO Mapping)
-└───┬───────────┬───┘
-    │           │
-    │           ▼
-    │  ┌───────────────────────┐
-    │  │ infrastructure module │  (JPA Persistence, Redis, External Technical Adapters)
-    │  └───────────┬───────────┘
-    │              │ implements TicketDetailRepository
-    ▼              ▼
-┌───────────────────┐
-│   domain module   │  (Core Entities, Repository Interfaces, Business Rules)
-└───────────────────┘
+┌───────────────────────┐
+│   ddd-start module    │  (Bootstrap & Configuration)
+└───────────┬───────────┘
+            │
+            ▼
+┌───────────────────────┐
+│ ddd-controller module │  (HTTP / REST Adapter)
+└───────────┬───────────┘
+            │
+            ▼
+┌───────────────────────┐
+│ddd-application module │  (Use Cases, L2 Cache Orchestration, DTO Mapping)
+└────┬─────────────┬────┘
+     │             │
+     │             ▼
+     │  ┌───────────────────────────┐
+     │  │ ddd-infrastructure module │  (MySQL JPA, Redis L2 Cache, Redisson Locks)
+     │  └─────────────┬─────────────┘
+     │                │ implements TicketDetailRepository
+     ▼                ▼
+┌───────────────────────┐
+│   ddd-domain module   │  (Core Entities, Repository Interfaces, Business Rules)
+└───────────────────────┘
 ```
 
 ### Architectural Characteristics of This Design
-1. **Single-Entry Transitive Wiring:** `start` depends solely on `controller`. Through Maven/Gradle transitive dependencies (`start -> controller -> application -> infrastructure -> domain`), all five modules are automatically packaged together at runtime.
-2. **Pragmatic Application Layer:** Because `application` depends on both `domain` and `infrastructure`, use-case orchestrators (`TicketDetailAppServiceImpl` and `TicketDetailCacheService`) can coordinate domain logic while directly leveraging infrastructure utilities (such as Redis caching, distributed locks, or event publishers).
-3. **Protected Domain Core:** `domain` has **zero outgoing dependencies**. Neither HTTP frameworks (`controller`) nor database libraries (`infrastructure`) can leak into core business entities or domain services.
+1. **Single-Entry Transitive Wiring:** `ddd-start` depends solely on `ddd-controller`. Through Maven/Gradle transitive dependencies (`ddd-start -> ddd-controller -> ddd-application -> ddd-infrastructure -> ddd-domain`), all five modules are automatically packaged together at runtime.
+2. **Pragmatic Application Layer:** Because `ddd-application` depends on both `ddd-domain` and `ddd-infrastructure`, use-case orchestrators (`TicketDetailAppServiceImpl` and `TicketDetailCacheService`) can coordinate domain logic while directly leveraging infrastructure adapters (`RedisInfrasService` and `RedisDistributedService`).
+3. **Protected Domain Core:** `ddd-domain` has **zero outgoing dependencies**. Neither HTTP frameworks (`ddd-controller`) nor database/Redis libraries (`ddd-infrastructure`) can leak into core business entities or domain services.
 
 ---
 
-## 2. End-to-End Request Flow (`GET /ticket-details/{id}`)
+## 2. End-to-End Request Flow (`GET /ticket/{ticketId}/detail/{detailId}`)
 
-1. **`controller`**: `TicketDetailController` receives the HTTP request, delegates to `TicketDetailAppService`, and wraps the response in `ResultMessage<T>`.
-2. **`application`**: `TicketDetailAppServiceImpl` calls `TicketDetailCacheService` to check the cache, then uses `TicketDetailMapper` to convert the returned `TicketDetail` entity into `TicketDetailDTO`.
-3. **`domain`**: On a cache miss, `TicketDetailCacheService` invokes `TicketDetailDomainServiceImpl`, which executes domain logic via the `TicketDetailRepository` interface.
-4. **`infrastructure`**: `TicketDetailRepositoryImpl` (injected at runtime via Spring) queries MySQL through `TicketDetailJPAMapper` and returns the `TicketDetail` entity back up the chain.
+```text
+[Client] ──► TicketDetailController.getTicketDetail (ddd-controller)
+                  │
+                  ▼
+             TicketDetailAppServiceImpl.getTicketDetailById(ticketId) (ddd-application)
+                  │
+                  ▼
+             TicketDetailCacheService.getTicketDetailL2Cache(ticketId) (ddd-application)
+                  │
+                  ├──► [1. Check L2 Cache] RedisInfrasServiceImpl.getObject (ddd-infrastructure -> Redis)
+                  │         └──► CACHE HIT: Return TicketDetail immediately
+                  │
+                  └──► [2. CACHE MISS] TicketDetailDomainServiceImpl.getTicketDetailById (ddd-domain)
+                            │
+                            ▼
+                       TicketDetailRepository.findById (ddd-domain/repository) ->                             
+                            │
+                            ▼
+                       TicketDetailRepositoryImpl.findById -> TicketDetailJPAMapper.findById (ddd-infrastructure -> MySQL)
+                            │
+                            └──► [3. Populate L2 Cache] RedisInfrasService.setObject(...) -> Redis
+```
 
 ---
 
 ## 3. Module-by-Module Breakdown
 
-### 3.1 `start` Module (Bootstrap & Assembly)
+### 3.1 `ddd-start` Module (Bootstrap & Assembly)
 The runnable entry point of the application. Contains no business logic; responsible only for launching Spring Boot and loading environment configurations.
-* **Direct Dependency:** `controller` (pulls in `application`, `infrastructure`, and `domain` transitively).
+* **Direct Dependency:** `ddd-controller` (pulls in `ddd-application`, `ddd-infrastructure`, and `ddd-domain` transitively).
 * **Packages & Files:**
   * `com.ddd.start.StartApplication`: Annotated with `@SpringBootApplication(scanBasePackages = "com.ddd")`, `@EnableJpaRepositories(basePackages = "com.ddd")`, and `@EntityScan(basePackages = "com.ddd")`.
-  * `src/main/resources/application.yml`: Configures server ports, MySQL datasource connections, JPA/Hibernate settings, and Redis/monitoring endpoints.
+  * `src/main/resources/application.yml`: Configures server port (`1122`), MySQL datasource, JPA/Hibernate settings, Jackson pretty-printing, and `spring.data.redis` connection properties (`127.0.0.1:6319`).
 
 ---
 
-### 3.2 `controller` Module (Interface / Web Layer)
+### 3.2 `ddd-controller` Module (Interface / Web Layer)
 Acts as the HTTP/REST adapter that translates external client requests into application service calls and formats outgoing JSON responses.
-* **Direct Dependency:** `application`.
+* **Direct Dependency:** `ddd-application`.
 * **Packages & Files:**
   * `http` (`TicketDetailController`): Exposes REST endpoints (`@RestController`), validates incoming request parameters, and delegates execution to `TicketDetailAppService`.
   * `model.vo` (`ResultMessage<T>`): The standard View Object response envelope (`success`, `code`, `message`, `timestamp`, `result`) returned to frontend clients.
-  * `model.enums` (`ResultCode`, `ResultUtil`): Centralized status codes and static helper methods (`ResultUtil.success(...)`, `ResultUtil.error(...)`) to build `ResultMessage` responses consistently.
+  * `model.enums` (`ResultCode`, `ResultUtil`): Centralized status codes and static helper methods (`ResultUtil.success(...)`, `ResultUtil.error(...)`) to construct `ResultMessage` responses consistently.
 
 ---
 
-### 3.3 `application` Module (Use Case & Orchestration Layer)
-Coordinates application workflows, caching strategies, and data transformations. Remains completely **protocol-agnostic** (knows nothing about HTTP or `ResultMessage`).
-* **Direct Dependencies:** `domain`, `infrastructure`.
+### 3.3 `ddd-application` Module (Use Case & Cache Orchestration Layer)
+Coordinates application workflows, multi-level caching strategies, and data transformations. Remains completely **protocol-agnostic** (knows nothing about HTTP or `ResultMessage`).
+* **Direct Dependencies:** `ddd-domain`, `ddd-infrastructure`.
 * **Packages & Files:**
   * `model` (`TicketDetailDTO`): Data Transfer Object used to carry ticket data safely out of the application layer without exposing raw domain entities.
   * `mapper` (`TicketDetailMapper`): Converts between `TicketDetail` (Domain Entity) and `TicketDetailDTO`.
   * `service` (`TicketDetailAppService`): Interface defining the application use cases available to external adapters.
-  * `service.impl` (`TicketDetailAppServiceImpl`): Implements use cases by orchestrating cache services, domain services, and DTO mappers.
-  * `service.cache` (`TicketDetailCacheService`): Manages read-through/write-through caching before falling back to `TicketDetailDomainService`.
+  * `service.impl` (`TicketDetailAppServiceImpl`): Implements use cases by orchestrating `TicketDetailCacheService` and `TicketDetailMapper`.
+  * `service.cache` (`TicketDetailCacheService`): Annotated with `@Service`. Orchestrates the Layer 2 (L2) read-through caching flow (`PRO_TICKET:ITEM:{id}`): checks Redis via `RedisInfrasService` first, falls back to `TicketDetailDomainService` on a cache miss, and writes the result back to Redis.
 
 ---
 
-### 3.4 `domain` Module (Core Business Layer)
-The core of the system. Contains pure business entities, business rules, and repository contracts, completely isolated from external frameworks and databases.
+### 3.4 `ddd-domain` Module (Core Business Layer)
+The core of the system. Contains pure business entities, business rules, and repository contracts, completely isolated from external frameworks, databases, and Redis.
 * **Direct Dependencies:** **None**.
 * **Packages & Files:**
   * `model.entity` (`TicketDetail`): Core domain entity representing a ticket detail and encapsulating its intrinsic business state and rules.
   * `repository` (`TicketDetailRepository`): Pure Java interface defining *what* persistence operations the domain requires (e.g., `Optional<TicketDetail> findById(Long id)`), without specifying *how* they are executed.
   * `service` (`TicketDetailDomainService`): Interface defining core domain operations that operate on domain entities.
-  * `service.impl` (`TicketDetailDomainServiceImpl`): Implements pure domain business logic and interacts with data exclusively through `TicketDetailRepository`.
+  * `service.impl` (`TicketDetailDomainServiceImpl`): Annotated with `@Service`. Implements pure domain business logic and interacts with data exclusively through `TicketDetailRepository`.
 
 ---
 
-### 3.5 `infrastructure` Module (Persistence & Technical Adapters)
-Provides concrete technical implementations for the repository contracts defined in `domain` and houses database/technical integrations.
-* **Direct Dependency:** `domain`.
+### 3.5 `ddd-infrastructure` Module (Persistence, Cache & Concurrency Adapters)
+Provides concrete technical implementations for repository contracts defined in `ddd-domain` and wraps external middleware (MySQL, Redis, Redisson) behind clean interfaces.
+* **Direct Dependency:** `ddd-domain`.
 * **Packages & Files:**
-  * `persistence.mapper` (`TicketDetailJPAMapper`): Spring Data JPA interface (`extends JpaRepository<TicketDetail, Long>`) that executes SQL queries against MySQL.
-  * `repository` (`TicketDetailRepositoryImpl`): Annotated with `@Repository`. Implements `com.ddd.domain.repository.TicketDetailRepository` by delegating database operations to `TicketDetailJPAMapper`.
+  * `config.RedisConfig`: Configures `RedisTemplate<Object, Object>` with `StringRedisSerializer` for keys and `Jackson2JsonRedisSerializer` (with `JavaTimeModule`) for values, preventing JDK `SerializationException` and supporting Java 8 `LocalDateTime`.
+  * `config.RedissonConfig`: Explicitly registers the singleton `RedissonClient` bean (`destroyMethod = "shutdown"`) connected to Redis.
+  * `persistence.mapper` (`TicketDetailJPAMapper`): Spring Data JPA interface (`extends JpaRepository<TicketDetail, Long>`) executing SQL queries against MySQL.
+  * `repository` (`TicketDetailRepositoryImpl`): Annotated with `@Repository`. Implements `TicketDetailRepository` by delegating database operations to `TicketDetailJPAMapper`.
+  * `cache.redis` (`RedisInfrasService`, `RedisInfrasServiceImpl`): Annotated with `@Component`. Technical adapter wrapping `RedisTemplate` for Layer 2 (L2) distributed caching (`setObject`, `getObject` with `JavaTimeModule` `ObjectMapper` conversion).
+  * `lock` (`RedisDistributedService`, `RedisDistributedLocker`, `RedisDistributedLockerImpl`): Annotated with `@Component`. Technical adapter wrapping Redisson `RLock` to provide distributed locking (supporting both fixed-lease and Watchdog auto-renewing `tryLock` overloads) for high-concurrency protection.
 
 ---
 
-## 4. Architectural FAQ: Why is `TicketDetailRepositoryImpl` in `infrastructure` instead of `domain`?
+## 4. Architectural FAQ
 
-| Class | Interface Location | Implementation Location | Why? |
-| :--- | :--- | :--- | :--- |
-| **`TicketDetailAppService`** | `application` | `application` (`service.impl`) | Both the contract and the use-case orchestration belong to the Application layer. |
-| **`TicketDetailDomainService`** | `domain` | `domain` (`service.impl`) | Both the contract and the pure business rules belong to the Domain layer. |
-| **`TicketDetailRepository`** | `domain` | **`infrastructure`** (`repository`) | **Dependency Inversion Principle (DIP):** The *contract* belongs to the Domain, while the *database technology* belongs to Infrastructure. |
+### 4.1 Why is `TicketDetailRepositoryImpl` in `ddd-infrastructure` instead of `ddd-domain`?
+1. **Technology Isolation:** `TicketDetailDomainServiceImpl` contains pure business rules, so it belongs inside `ddd-domain`. In contrast, `TicketDetailRepositoryImpl` depends on JPA, Hibernate, and MySQL drivers. Placing it inside `ddd-domain` would force `ddd-domain` to depend on `ddd-infrastructure`, creating a circular dependency (`ddd-domain <-> ddd-infrastructure`).
+2. **Dependency Inversion Principle (DIP):** Keeping `TicketDetailRepository` in `ddd-domain` and `TicketDetailRepositoryImpl` in `ddd-infrastructure` preserves an acyclic dependency graph (`ddd-application -> ddd-infrastructure -> ddd-domain`) and lets you swap persistence technologies without touching `ddd-domain`.
 
-1. **Technology Isolation:** `TicketDetailDomainServiceImpl` contains pure business rules, so it belongs inside `domain`. In contrast, `TicketDetailRepositoryImpl` depends on JPA, Hibernate, and MySQL drivers. Placing it inside `domain` would force `domain` to depend on `infrastructure`, creating a circular dependency (`domain <-> infrastructure`).
-2. **Avoiding Circular Dependencies:** Because `infrastructure -> domain` already exists, keeping `TicketDetailRepositoryImpl` inside `infrastructure` preserves a clean, acyclic dependency graph (`application -> infrastructure -> domain`).
-3. **Swappable Persistence:** If you later switch from Spring Data JPA to MyBatis, change databases, or alter query mechanics, you only update `TicketDetailRepositoryImpl` inside `infrastructure`—leaving `domain` and `application` untouched.
+### 4.2 Why use `@Component` in `ddd-infrastructure` vs. `@Service` in `ddd-application` and `ddd-domain`?
+* At runtime, `@Component` and `@Service` both register a Spring bean identically.
+* In DDD, **`@Service`** is a semantic marker reserved strictly for classes holding **business logic or use-case orchestration** (`TicketDetailDomainServiceImpl`, `TicketDetailAppServiceImpl`, `TicketDetailCacheService`).
