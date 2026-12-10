@@ -17,4 +17,15 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
+    <!--
+      Jakarta Persistence API (JPA): Provides standard ORM annotations (@Entity, @Id, @GeneratedValue)
+      so domain models can define database mapping metadata without pulling in heavy Hibernate
+      or Spring Data runtime dependencies into the core domain layer.
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+    </dependencies>
 </project>
