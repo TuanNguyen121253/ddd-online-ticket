@@ -25,7 +25,7 @@ public class TicketDetailAppServiceImpl implements TicketDetailAppService  {
 
     @Override
     public TicketDetailDTO getTicketDetailById(Long ticketId) {
-        TicketDetail ticketDetail = ticketDetailCacheService.getTicketDetail(ticketId);
+        TicketDetail ticketDetail = ticketDetailCacheService.getTicketDetailL2Cache(ticketId);
         // mapper to DTO
         TicketDetailDTO ticketDetailDTO = TicketDetailMapper.toDTO(ticketDetail);
         return ticketDetailDTO;

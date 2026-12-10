@@ -24,10 +24,32 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!--
+            MySQL JDBC Driver: Enables Java (Spring Data JPA / HikariCP) to communicate with the MySQL database.
+            - Scoped to 'runtime' because our code compiles against standard JPA/JDBC interfaces,
+              and the concrete driver (com.mysql.cj.jdbc.Driver) is only loaded dynamically at startup.
+        -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
+        </dependency>
+
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>fastjson</artifactId>
+            <version>2.0.28</version>
+        </dependency>
+        <!--        make distributed cache-->
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson</artifactId>
+            <version>3.17.1</version>
         </dependency>
     </dependencies>
 </project>
