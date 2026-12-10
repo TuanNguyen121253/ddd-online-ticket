@@ -29,11 +29,31 @@ services:
     ]
     environment:
       MYSQL_ROOT_PASSWORD: root1234   # root login (dev only!)
-      MYSQL_DATABASE: vetautet        # database auto-created on first start
+      MYSQL_DATABASE: vetautet        # database auto-created on first start, table name
       # NOTE: MYSQL_PASSWORD has no effect without MYSQL_USER; the app logs in as root.
       MYSQL_PASSWORD: root1234
+      #  +-----------------------------+
+      #  | Tables_in_vetautet          |
+      #  +-----------------------------+
+      #  | idempotency_key             |
+      #  | order_queue                 |
+      #  | outbox_event                |
+      #  | payment_transaction         |
+      #  | ticket                      |
+      #  | ticket_item                 |
+      #  | ticket_order_202604         |
+      #  | ticket_order_details_202502 |
+      #  +-----------------------------+
     ports:
       - "3316:3306"   # host 3316 -> container 3306 (avoids clashing with a local MySQL)
+    networks:
+      - pre-event-network
+
+  redis:
+    image: redis:latest
+    container_name: pre-event-redis
+    ports:
+      - "6319:6379" # Save port: "6379:6379" for cluster redis-master
     networks:
       - pre-event-network
 
