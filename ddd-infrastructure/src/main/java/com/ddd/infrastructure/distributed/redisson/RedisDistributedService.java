@@ -1,5 +1,5 @@
 package com.ddd.infrastructure.distributed.redisson;
 
-public interface RedissionDistributedService {
+public interface RedisDistributedService {
     RedisDistributedLocker getDistributedLock(String lockKey);
 }

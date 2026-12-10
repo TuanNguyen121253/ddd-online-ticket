@@ -18,7 +18,7 @@ public class TicketDetailRepositoryImpl implements TicketDetailRepository {
 
     @Override
     public Optional<TicketDetail> findById(Long id) {
-        log.info("$$$$ TicketDetailRepositoryImpl: TicketDetail findById {}", id);
+        log.info("TicketDetail findById {}", id);
         return ticketDetailJPAMapper.findById(id);
     }
 }

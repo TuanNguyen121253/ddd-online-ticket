@@ -1,44 +1,48 @@
-package com.xxxx.ddd.infrastructure.distributed.redisson.config;
+package com.ddd.infrastructure.distributed.redisson.config;
 
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
 import org.redisson.config.Config;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Spring configuration class that explicitly registers the {@link RedissonClient} bean.
+ *
+ * <p><b>Why is this {@code @Bean} configuration needed?</b><br>
+ * Unlike Spring Boot's built-in {@code RedisTemplate} (which auto-configures automatically from
+ * {@code spring.data.redis.*} properties), Redisson is a third-party library:
+ * <ul>
+ *   <li><b>Explicit Client Creation:</b> If the project uses the core {@code org.redisson:redisson}
+ *       dependency rather than {@code redisson-spring-boot-starter}, Spring Boot does not auto-create
+ *       a {@link RedissonClient} bean out of the box—causing startup failures when services like
+ *       {@code RedisDistributedLockerImpl} attempt to inject it.</li>
+ *   <li><b>Centralized Connection & Codec Control:</b> Defining {@link RedissonClient} via {@code @Bean}
+ *       gives the {@code infrastructure} module explicit control over the Redis server address
+ *       ({@code redis://host:port}), connection pool sizes, Watchdog timeouts, and serialization codecs
+ *       (e.g., {@code JsonJacksonCodec}) while properly binding {@code destroyMethod = "shutdown"}
+ *       so Netty threads close cleanly when the application stops.</li>
+ * </ul>
+ */
 @Configuration
 public class RedissonConfig {
 
-//        @Value("redis://127.0.0.1:6399")
-//        private String redisAddress;
+    @Value("${spring.data.redis.host:127.0.0.1}")
+    private String host;
+    @Value("${spring.data.redis.port:6319}")
+    private int port;
 
-    @Bean
+    /**
+     * Creates and manages the singleton {@link RedissonClient} lifecycle.
+     *
+     * @return configured {@link RedissonClient} connected to the Redis instance
+     */
+    @Bean(destroyMethod = "shutdown")
     public RedissonClient redissonClient() {
         Config config = new Config();
-        config.useSingleServer().setAddress("redis://127.0.0.1:6319").setConnectionPoolSize(50).setDatabase(0);
-
+        config.useSingleServer()
+                .setAddress("redis://" + host + ":" + port);
         return Redisson.create(config);
     }
-    // to sentinel
-//    @Bean
-//    public RedissonClient redissonClient() {
-//        Config config = new Config();
-//        config.useSentinelServers()
-//                .setMasterName("mymaster") // Tên master như được đặt trong Sentinel
-//                .addSentinelAddress(
-//                        "redis://localhost:26379",
-//                        "redis://localhost:26380",
-//                        "redis://localhost:26381"
-//                ) // Danh sách Sentinel
-//                .setPassword("123456") //
-//                .setCheckSentinelsList(false)
-//                .setDatabase(0) // Chọn database (mặc định là 0)
-//                .setMasterConnectionPoolSize(50)
-//                .setMasterConnectionMinimumIdleSize(10)
-//                .setSlaveConnectionPoolSize(50)
-//                .setSlaveConnectionMinimumIdleSize(10);
-//
-//
-//        return Redisson.create(config);
-//    }
 }
