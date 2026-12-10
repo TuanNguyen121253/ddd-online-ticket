@@ -1,0 +1,61 @@
+package com.ddd.controller.http;
+
+import com.ddd.application.model.TicketDetailDTO;
+import com.ddd.application.service.ticket.TicketDetailAppService;
+import com.ddd.controller.model.enums.ResultUtil;
+import com.ddd.controller.model.vo.ResultMessage;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/ticket")
+public class TicketDetailController {
+    // Lớp Response để trả về JSON response
+    public static class Response {
+        private String status;
+
+        public Response(String status) {
+            this.status = status;
+        }
+
+        public String getStatus() {
+            return status;
+        }
+
+        public void setStatus(String status) {
+            this.status = status;
+        }
+    }
+
+    // Service from Application Module
+    @Autowired
+    private TicketDetailAppService ticketDetailAppService;
+
+    @GetMapping("/ping/java")
+    public ResponseEntity<Object> ping() throws InterruptedException {
+        // Giả lập tác vụ mất thời gian
+        Thread.sleep(1000);  // Giống như time.Sleep(1 * time.Second)
+
+        // Trả về response với status OK
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(new Response("OK"));
+    }
+
+    /**
+     * Get ticket detail
+     *
+     * @param ticketId
+     * @param detailId
+     *
+     * @return ResultUtil
+     */
+    @GetMapping("/{ticketId}/detail/{detailId}")
+    public ResultMessage<TicketDetailDTO> getTicketDetail (
+        @PathVariable("ticketId") Long ticketId,
+        @PathVariable("detailId") Long detailId
+    ) {
+        return ResultUtil.data(ticketDetailAppService.getTicketDetailById(detailId));
+    }
+}
