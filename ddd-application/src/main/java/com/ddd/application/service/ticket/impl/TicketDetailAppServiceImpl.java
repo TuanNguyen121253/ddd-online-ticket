@@ -1,0 +1,33 @@
+package com.ddd.application.service.ticket.impl;
+
+import com.ddd.application.mapper.TicketDetailMapper;
+import com.ddd.application.model.TicketDetailDTO;
+import com.ddd.application.service.cache.TicketDetailCacheService;
+import com.ddd.application.service.ticket.TicketDetailAppService;
+import com.ddd.domain.model.entity.TicketDetail;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+@Service
+/* @Service must be here for a multi-module DDD Spring Boot project to avoid below error
+    ***************************
+    APPLICATION FAILED TO START
+    ***************************
+
+    Description:
+
+    Field ticketDetailAppService in com.ddd.controller.http.TicketDetailController required a bean of type
+    'com.ddd.application.service.ticket.TicketDetailAppService' that could not be found.
+ */
+public class TicketDetailAppServiceImpl implements TicketDetailAppService  {
+    @Autowired
+    TicketDetailCacheService ticketDetailCacheService;
+
+    @Override
+    public TicketDetailDTO getTicketDetailById(Long ticketId) {
+        TicketDetail ticketDetail = ticketDetailCacheService.getTicketDetail(ticketId);
+        // mapper to DTO
+        TicketDetailDTO ticketDetailDTO = TicketDetailMapper.toDTO(ticketDetail);
+        return ticketDetailDTO;
+    }
+}
