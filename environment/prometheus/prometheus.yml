@@ -1,0 +1,67 @@
+    # ==============================================================================
+  # GLOBAL SETTINGS
+  # Defines default configuration values applied to the entire Prometheus server.
+  # Individual scrape jobs can override these settings.
+  # ==============================================================================
+  global:
+    # Default interval at which Prometheus collects (scrapes) metrics from targets.
+    # Individual jobs below override this with a shorter 5-second interval.
+    scrape_interval: 15s
+
+  # ==============================================================================
+  # SCRAPE CONFIGURATIONS
+  # Defines the monitoring targets (services and exporters) from which Prometheus
+  # periodically collects metrics.
+  # ==============================================================================
+  scrape_configs:
+    # 1. PROMETHEUS SELF-MONITORING
+    # Monitors Prometheus itself, including its resource consumption, scrape performance,
+    # time series ingestion, and internal operational metrics.
+    - job_name: "banvetau-prometheus"       # Identifies this scrape job; attached to collected metrics as job="banvetau-prometheus"
+      scrape_interval: 5s                   # Overrides the global interval; collects metrics every 5 seconds
+      static_configs:
+        - targets: ["localhost:9090"]       # Prometheus scrapes its own metrics endpoint inside the same container
+      metrics_path: "/metrics"              # Default endpoint exposing Prometheus internal metrics
+
+    # 2. SPRING BOOT APPLICATION ("banvetau")
+    # Collects application and JVM metrics exposed through Spring Boot Actuator and Micrometer,
+    # including HTTP request metrics, JVM memory, GC, and embedded Tomcat metrics when enabled.
+    - job_name: "banvetau-springboot"
+      scrape_interval: 5s
+      static_configs:
+        # host.docker.internal allows the Prometheus container to access services
+        # running on the Docker host machine, outside the container.
+        # Spring Boot application is listening on port 1122.
+        - targets: ["host.docker.internal:1122"]
+      # Spring Boot Actuator + Micrometer exposes Prometheus-formatted metrics
+      # through this endpoint when the Prometheus registry is configured.
+      metrics_path: "/actuator/prometheus"
+
+#    # 3. NODE EXPORTER (HOST OS / HARDWARE METRICS)
+#    # Collects host-level operating system metrics, including CPU utilization,
+#    # system load, memory usage, disk I/O, filesystem usage, and network traffic.
+#    - job_name: "banvetau-node-exporter"
+#      scrape_interval: 5s
+#      static_configs:
+#        - targets: ["host.docker.internal:9100"] # Default Node Exporter port: 9100
+#      # metrics_path is omitted because Prometheus defaults to "/metrics".
+#
+#    # 4. MYSQL EXPORTER (DATABASE METRICS)
+#    # Exposes MySQL server performance and operational statistics in Prometheus
+#    # format, including connections, query activity, InnoDB buffer pool,
+#    # and other database metrics supported by the exporter.
+#    - job_name: "banvetau-mysql-exporter"
+#      scrape_interval: 5s
+#      static_configs:
+#        - targets: ["host.docker.internal:9104"] # Default MySQL Exporter port: 9104
+#      metrics_path: "/metrics"
+#
+#    # 5. REDIS EXPORTER (CACHE METRICS)
+#    # Exposes Redis server performance and operational statistics, including
+#    # connected clients, memory consumption, keyspace hit/miss statistics,
+#    # evicted keys, and replication metrics when available.
+#    - job_name: "banvetau-redis-exporter"
+#      scrape_interval: 5s
+#      static_configs:
+#        - targets: ["host.docker.internal:9121"] # Default Redis Exporter port: 9121
+#      metrics_path: "/metrics"

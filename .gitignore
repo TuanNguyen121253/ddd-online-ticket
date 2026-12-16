@@ -44,4 +44,4 @@ application-local.properties
 .DS_Store
 
 ### Environment data
-environment/data/db_data
+environment/data/*
