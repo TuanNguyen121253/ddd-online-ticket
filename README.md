@@ -1,6 +1,6 @@
 # Online Ticket System (DDD Architecture)
 
-A high-concurrency online ticket booking backend built with **Java 23**, **Spring Boot 3.4.5**, and **Domain-Driven Design (DDD)**.
+A high-concurrency online ticket booking backend built with **Java 21**, **Spring Boot 3.4.5**, and **Domain-Driven Design (DDD)**.
 
 ---
 
@@ -28,15 +28,15 @@ ddd-online-ticket/
 ### Module Dependency Flow
 ```text
 ddd-start
-  ├──▶ ddd-controller ──▶ ddd-application ──▶ ddd-domain ◀── ddd-infrastructure
-  └──▶ ddd-infrastructure
+  └──▶ ddd-controller ──▶ ddd-application ──▶ ddd-domain ◀── ddd-infrastructure
+                          └──▶ ddd-infrastructure
 ```
 > **Rule:** `ddd-domain` has zero dependencies on outer layers or frameworks—all technical implementations depend inward on the domain.
 
 ---
 
 ## Tech Stack
-* **Language:** Java 23 (compiled on Temurin JDK 25 via SDKMAN!)
+* **Language:** Java 21
 * **Framework:** Spring Boot 3.4.5, Spring AOP
 * **Fault Tolerance:** Resilience4j (`RateLimiter`, `CircuitBreaker`)
 * **Build Tool:** Apache Maven (Multi-Module)
@@ -46,7 +46,7 @@ ddd-start
 ## Getting Started
 
 ### Prerequisites
-* Java 23+ (managed via [SDKMAN!](https://sdkman.io))
+* Java 21+ (managed via [SDKMAN!](https://sdkman.io))
 * Maven 3.9+
 
 ### Build & Run

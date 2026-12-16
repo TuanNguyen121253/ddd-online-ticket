@@ -1,9 +1,29 @@
-version: '3.2'
+# =============================================================================
+# DEV ENVIRONMENT for the ddd-online-ticket project
+# -----------------------------------------------------------------------------
+# Starts the backing services the Spring Boot app needs (MySQL, Redis) plus a
+# monitoring stack (Prometheus + Grafana + exporters) and a logging stack (ELK).
+# The Spring Boot app itself is NOT in this file; run it from the IDE / Maven
+# and point it at the host ports below (MySQL 3316, Redis 6319).
+#
+# Usage:  docker compose -f docker-compose-dev.yml up -d
+# See environment/README.md for the full explanation.
+# =============================================================================
 
+
+# One shared bridge network. Containers reach each other by SERVICE NAME
+# (e.g. "mysql", "redis", "elasticsearch") and always use the CONTAINER port,
+# not the host port from the "ports:" mapping.
 networks:
   pre-event-network:
     driver: bridge
 
+# Config-file mounts below use the long syntax with create_host_path: false.
+# Docker normally auto-creates a missing bind-mount source as an EMPTY DIRECTORY,
+# which breaks the container. With this flag, 'docker compose up' fails fast with
+# "bind source path does not exist" so you can add the missing file first.
+# Only STATE folders (./data/*, ./grafana-storage) may still be auto-created; they
+# are meant to start empty. Host mounts (/proc, /sys, /) always exist.
 services:
   # ---------------------------------------------------------------------------
   # MySQL 8.0 - primary relational database (tickets, ticket details).
@@ -49,11 +69,96 @@ services:
     networks:
       - pre-event-network
 
+    # ---------------------------------------------------------------------------
+    # Redis - distributed cache (ticket detail cache) and backing store for
+    # Redisson distributed locks
+    # ---------------------------------------------------------------------------
   redis:
-    image: redis:latest
+    image: redis:latest   # unpinned; consider pinning a version for reproducibility
     container_name: pre-event-redis
     ports:
       - "6319:6379" # Save port: "6379:6379" for cluster redis-master
     networks:
       - pre-event-network
 
+  # https://github.com/jamesvrooney-spring-boot-observability/basic-prometheus-example/blob/main/docker-compose.yml
+
+  # ---------------------------------------------------------------------------
+  # Prometheus - metrics database. Scrapes (pulls) metrics over HTTP from the
+  # Spring Boot actuator endpoint and from the exporters below.
+  # Needs ./prometheus/prometheus.yml (scrape config)
+  # UI: http://localhost:9090
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: pre-event-prometheus
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - type: bind   # scrape targets
+        source: ./prometheus/prometheus.yml
+        target: /etc/prometheus/prometheus.yml
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
+      # -------------------------------------------------------------------------
+      # PERMISSION NOTE (nobody vs. host user / root):
+      # By default, prom/prometheus runs internally as user 'nobody' (UID 65534),
+      # NOT root (UID 0). When bind-mounting './data/prometheus_data', Docker
+      # creates that folder on Ubuntu owned by root (UID 0) or your user (UID 1000).
+      # Because UID 65534 lacks write permission to that folder, Prometheus crashes on
+      # startup with:
+      #   "open /prometheus/queries.active: permission denied" (exit code 1)
+      #
+      # Quick fixes (pick one):
+      #   1. Run on host: sudo chown -R 65534:65534 ./data/prometheus_data
+      #   2. Or uncomment 'user: "1000:1000"' below to match your Ubuntu UID:GID
+      #   #      - ./data/prometheus_data:/prometheus                           # time-series storage
+      # -------------------------------------------------------------------------
+      - ./data/prometheus_data:/prometheus                           # time-series storage
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'   # allows reloading config via POST /-/reload
+    extra_hosts:
+      # Lets the container reach the app running on the HOST (IDE) as
+      # host.docker.internal:8080 - needed on Linux, where it isn't built in.
+      - host.docker.internal:host-gateway
+    ports:
+      - "9090:9090"
+    networks:
+      - pre-event-network
+
+# -----------------------------------------------------------------------------
+# TOP-LEVEL VOLUMES DECLARATION (Place at the very bottom of docker-compose.yml,
+# aligned at the same indentation level as 'services:' and 'networks:')
+# -----------------------------------------------------------------------------
+#  # config to use name volume instead of ./environment/data/
+#  prometheus:
+#    image: prom/prometheus:latest
+#    container_name: pre-event-prometheus
+#    restart: unless-stopped
+#    volumes:
+#     # Use DOCKER NAMED VOLUME
+#     #
+#     # What is a Docker Named Volume?
+#     #   Unlike a bind mount ('./data/...') which uses a folder inside your
+#     #   Ubuntu project directory (owned by UID 1000 or root), a named volume
+#     #   ('prometheus_data') is managed entirely by Docker inside its system
+#     #   storage (/var/lib/docker/volumes/).
+#     #
+#     # Why does this fix the 'nobody' permission error?
+#     #   On first startup, Docker automatically copies the container's internal
+#     #   '/prometheus' folder permissions (owned by 'nobody' / UID 65534) into
+#     #   the named volume—so Prometheus can write immediately with zero chown.
+#     #
+#     # How to apply Docker Named volume:
+#     #   1. Replace '- ./data/prometheus_data:/prometheus' with '- prometheus_data:/prometheus'
+#     #   2. Declare 'prometheus_data:' under the top-level 'volumes:' key at the
+#     #      very bottom of this docker-compose.yml file (see bottom snippet).
+#     #   3. Run: docker compose up -d
+#     #   4. (Optional) Delete the old unused './data/prometheus_data' host folder.
+#      - prometheus_data:/prometheus
+#volumes:
+#  prometheus_data:   # Tells Docker to create & manage this persistent volume
