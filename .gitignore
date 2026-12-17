@@ -46,3 +46,6 @@ application-local.properties
 ### Environment data
 environment/data/*
 environment/mysqld-exporter/.my.cnf
+
+## Ignore large benchmark output files (*.bin, *.html, *.json)
+performance-tests/reports/
