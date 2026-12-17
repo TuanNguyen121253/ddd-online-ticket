@@ -45,16 +45,16 @@
       static_configs:
         - targets: ["host.docker.internal:9100"] # Default Node Exporter port: 9100
       # metrics_path is omitted because Prometheus defaults to "/metrics".
-#
-#    # 4. MYSQL EXPORTER (DATABASE METRICS)
-#    # Exposes MySQL server performance and operational statistics in Prometheus
-#    # format, including connections, query activity, InnoDB buffer pool,
-#    # and other database metrics supported by the exporter.
-#    - job_name: "banvetau-mysql-exporter"
-#      scrape_interval: 5s
-#      static_configs:
-#        - targets: ["host.docker.internal:9104"] # Default MySQL Exporter port: 9104
-#      metrics_path: "/metrics"
+
+    # 4. MYSQL EXPORTER (DATABASE METRICS)
+    # Exposes MySQL server performance and operational statistics in Prometheus
+    # format, including connections, query activity, InnoDB buffer pool,
+    # and other database metrics supported by the exporter.
+    - job_name: "banvetau-mysql-exporter"
+      scrape_interval: 5s
+      static_configs:
+        - targets: ["host.docker.internal:9104"] # MySQL Exporter port: 9104 from docker-compose-dev.yml
+      metrics_path: "/metrics"
 #
 #    # 5. REDIS EXPORTER (CACHE METRICS)
 #    # Exposes Redis server performance and operational statistics, including

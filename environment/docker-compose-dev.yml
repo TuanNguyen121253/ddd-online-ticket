@@ -167,6 +167,48 @@ services:
     networks:
       - pre-event-network
 
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.21.0
+    container_name: pre-event-mysqld-exporter
+    ports:
+      - "9104:9104"
+    # Maps 'host.docker.internal' inside the container to your Ubuntu 26.04 host's bridge IP.
+    # Required on Linux so the container can reach MySQL running natively on the host machine.
+    # (Remove this block if MySQL runs in another container on the same Docker network.)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Binds the relative host file (left of ':') to the container's root path (right of ':').
+    # - Source (./mysqld-exporter/.my.cnf): Path relative to this docker-compose-dev.yml file.
+    # - Target (/.my.cnf): Default path where mysqld_exporter reads credentials inside the container.
+    # - ':ro' (Read-Only): Prevents the container from modifying your host configuration file.
+    volumes:
+      - ./mysqld-exporter/.my.cnf:/.my.cnf:ro
+    command:
+      - '--collect.engine_innodb_status'
+      - '--collect.info_schema.processlist'
+      - '--collect.info_schema.tables'
+      - '--collect.info_schema.query_response_time'
+      - '--collect.perf_schema.file_events'
+      - '--collect.perf_schema.eventsstatements'
+      - '--collect.perf_schema.indexiowaits'
+      - '--collect.global_status'
+      - '--config.my-cnf=/.my.cnf'
+      # In production, you might want to ignore system tables: information schema, performance schema, and other tables
+#      - '--ignore-tables'
+#    # environment no longer in used because of environment variables leak passwords
+#    environment:
+#      - DATA_SOURCE_NAME=root:root1234@tcp(mysql:3316)/
+    # NOTE ON 'depends_on' (Omitted here):
+    # - NOT NEEDED (and will cause an error) if MySQL runs directly on your Ubuntu 26.04 host
+    #   or in a separate docker-compose file, because no 'mysql' service exists in this file.
+    # - OPTIONAL even if 'mysql' IS in this same file: mysqld_exporter does not crash if MySQL
+    #   isn't ready yet—it simply waits and retries on the next Prometheus scrape.
+    # - Only uncomment below if a 'mysql:' service is defined inside this exact same YAML file:
+#    depends_on:
+#     - mysql
+    networks:
+      - pre-event-network
+
 # -----------------------------------------------------------------------------
 # TOP-LEVEL VOLUMES DECLARATION (Place at the very bottom of docker-compose.yml,
 # aligned at the same indentation level as 'services:' and 'networks:')

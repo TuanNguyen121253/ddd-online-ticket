@@ -45,3 +45,4 @@ application-local.properties
 
 ### Environment data
 environment/data/*
+environment/mysqld-exporter/.my.cnf
