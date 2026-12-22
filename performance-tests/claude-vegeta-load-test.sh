@@ -5,8 +5,11 @@
 #
 # Examples:
 #   ./performance-tests/claude-vegeta-load-test.sh
-#   RATES="5000 8000 120000" LIVE=1 RUNS=4 DURATION=120s URL=http://localhost:1122/ticket/l2-cache/1/detail/1 ./performance-tests/claude-vegeta-load-test.sh
+#   RATES="5000 8000 120000" RUNS=4 DURATION=120s URL=http://localhost:1122/ticket/l2-cache/1/detail/1 ./performance-tests/claude-vegeta-load-test.sh
 #   URL=http://localhost:1122/ticket/l2-cache/1/detail/1 ./performance-tests/claude-vegeta-load-test.sh
+
+# NOTE: LIVE=1 for RATES <= 8000, LIVE=0 for RATES >= 9000. If LIVE=1 for RATES >=9000,
+#   Node Exporter: Sys Load, tasks running or waiting per core > 200%
 
 # Step 1: Stop at the first error (-e), on unset variables (-u),
 # and when any command in a pipe fails (pipefail).
