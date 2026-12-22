@@ -74,7 +74,7 @@ services:
     # Redisson distributed locks
     # ---------------------------------------------------------------------------
   redis:
-    image: redis:latest   # unpinned; consider pinning a version for reproducibility
+    image: redis:8.12.1
     container_name: pre-event-redis
     ports:
       - "6319:6379" # Save port: "6379:6379" for cluster redis-master
@@ -90,7 +90,7 @@ services:
   # UI: http://localhost:9090
   # ---------------------------------------------------------------------------
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.16.0
     container_name: pre-event-prometheus
     restart: unless-stopped
     user: "${UID:-1000}:${GID:-1000}"
@@ -132,7 +132,7 @@ services:
 
   grafana:
     # https://grafana.com/docs/grafana/latest/setup-grafana/installation/docker/#use-docker-volumes-recommended-1
-    image: grafana/grafana
+    image: grafana/grafana:13.3.2
     container_name: pre-event-grafana
     restart: unless-stopped
     environment:
@@ -150,7 +150,7 @@ services:
       - 'grafana_storage:/var/lib/grafana'
 
   node-exporter:
-    image: prom/node-exporter:latest
+    image: prom/node-exporter:v1.13.1
     container_name: pre-event-node-exporter
     restart: unless-stopped
     volumes:
