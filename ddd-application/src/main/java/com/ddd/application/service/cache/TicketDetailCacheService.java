@@ -29,7 +29,7 @@ public class TicketDetailCacheService {
         TicketDetail ticketDetail = redisInfrasService.getObject(genEventItemKey(ticketId), TicketDetail.class);
         // 2. YES -> Hit cache
         if (Objects.nonNull(ticketDetail)) {
-            log.info("Redis CACHE Hit {}, {}", ticketId, ticketDetail);
+//            log.info("Redis CACHE Hit {}, {}", ticketId, ticketDetail);
             return ticketDetail;
         }
         // 3. If NO --> Missing cache. Get data from DBS
