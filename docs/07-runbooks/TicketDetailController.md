@@ -50,7 +50,7 @@ docker exec -it <mysql-container-name> mysql -u root -p -e "USE <your_db_name>; 
 # Verify rows inside ticket_detail
 docker exec -it <mysql-container-name> mysql -u root -p -e "USE <your_db_name>; SELECT * FROM ticket_detail;"
 ```
-> **Tip:** Enable `spring.jpa.show-sql: true` in `ddd-start/src/main/resources/application.yml` during local debugging to see the exact SQL Hibernate executes.
+> **Tip:** Enable `spring.jpa.show-sql: true` in `../../ddd-start/src/main/resources/application.yml` during local debugging to see the exact SQL Hibernate executes.
 
 ---
 
@@ -59,8 +59,8 @@ docker exec -it <mysql-container-name> mysql -u root -p -e "USE <your_db_name>; 
 | Category | Error Symptom | Root Cause | Solution & File Location |
 | :--- | :--- | :--- | :--- |
 | **Bean Wiring** | `NoSuchBeanDefinitionException` for `*AppService` or `*Repository` | Missing `@Service` / `@Repository`, or `@SpringBootApplication` not scanning sibling `ddd-*` modules. | Add `@Service` / `@Repository` to `*Impl` classes, and set `@SpringBootApplication(scanBasePackages = "com.ddd")` + `@EnableJpaRepositories(basePackages = "com.ddd")` in `StartApplication.java`. |
-| **JDBC Driver** | `Cannot load driver class: com.mysql.cj.jdbc.Driver` | Missing MySQL runtime driver in the persistence module. | Add `com.mysql:mysql-connector-j` (`<scope>runtime</scope>`) to `ddd-infrastructure/pom.xml`. |
+| **JDBC Driver** | `Cannot load driver class: com.mysql.cj.jdbc.Driver` | Missing MySQL runtime driver in the persistence module. | Add `com.mysql:mysql-connector-j` (`<scope>runtime</scope>`) to `../../ddd-infrastructure/pom.xml`. |
 | **Redisson Init** | `Injection of resource dependencies failed` for `RedissonClient` | Missing `RedissonClient` `@Bean` or wrong Redis host/port/password. | Register `RedissonClient` in `RedissonConfig.java` (`ddd-infrastructure`) matching `127.0.0.1:6319` in `application.yml`. |
 | **Redis Write** | `SerializationException: Cannot serialize` on `redisTemplate.set()` | Default `RedisTemplate` uses JDK binary serialization, failing on entities without `Serializable`. | Configure `StringRedisSerializer` (keys) and `Jackson2JsonRedisSerializer` with `JavaTimeModule` (values) in `RedisConfig.java`. |
 | **Redis Read** | `InvalidDefinitionException: java.time.LocalDateTime not supported` on 2nd request | `Jackson2JsonRedisSerializer` deserializes JSON into a `LinkedHashMap`, and a plain `new ObjectMapper()` cannot convert `LocalDateTime`. | Reuse a `static final ObjectMapper` registered with `JavaTimeModule` inside `RedisInfrasServiceImpl.getObject()`. |
-| **Empty Response** | API returns `"result": null` even with data in SQL script | Row ID doesn't exist, or MySQL skipped updated `database_init.sql` because `environment/data/db_data` already existed. | Verify rows via `SELECT * FROM ticket_detail;`. Reset volume or run `INSERT` manually if `database_init.sql` changed after first startup. |
+| **Empty Response** | API returns `"result": null` even with data in SQL script | Row ID doesn't exist, or MySQL skipped updated `database_init.sql` because `../../environment/data/db_data` already existed. | Verify rows via `SELECT * FROM ticket_detail;`. Reset volume or run `INSERT` manually if `database_init.sql` changed after first startup. |

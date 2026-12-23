@@ -1,13 +1,13 @@
 # Solving Docker Root-Owned Data Folders on Ubuntu
 
 **Environment:** Ubuntu (24.04 / 26.04) + Docker Engine / Docker Compose  
-**Affected Path:** `environment/data/` (MySQL, Redis, Prometheus, Grafana, Kibana volumes)
+**Affected Path:** `../../environment/data` (MySQL, Redis, Prometheus, Grafana, Kibana volumes)
 
 ---
 
 ## 1. Problem Description
 
-When running `docker compose -f environment/docker.yml up -d` on Ubuntu, newly auto-created bind-mount folders inside `environment/data/` (such as `db_data`, `redis_data`, `prometheus_data`, and `grafana_data`) appear **locked** in the file manager and IDE, throwing `Permission denied` errors when your normal user tries to modify, clean, or reset them.
+When running `docker compose -f environment/docker.yml up -d` on Ubuntu, newly auto-created bind-mount folders inside `../../environment/data` (such as `db_data`, `redis_data`, `prometheus_data`, and `grafana_data`) appear **locked** in the file manager and IDE, throwing `Permission denied` errors when your normal user tries to modify, clean, or reset them.
 
 ### Root Cause
 1. By default, the Docker daemon (`dockerd`) runs as the **`root` user (UID 0)** on Ubuntu.
@@ -18,7 +18,7 @@ When running `docker compose -f environment/docker.yml up -d` on Ubuntu, newly a
 
 ## 2. Immediate Fix: Unlock Existing Folders
 
-To reclaim ownership of an already-locked `environment/data/` folder, run `chown` recursively using your current Ubuntu user and primary group:
+To reclaim ownership of an already-locked `../../environment/data` folder, run `chown` recursively using your current Ubuntu user and primary group:
 
 ```bash
 sudo chown -R USER:USER environment/data
@@ -31,7 +31,7 @@ sudo chown -R USER:USER environment/data
 When scaling `environment/docker.yml` with multiple observability and storage tools (MySQL, Redis, Prometheus, Grafana, MySQL Exporter, Kibana), use one of the following two strategies to prevent root-ownership locks permanently.
 
 ### Strategy A: Pre-Create Host Directories + Set Container `user:` (Bind Mounts)
-If you want persistent data stored visibly inside `environment/data/`:
+If you want persistent data stored visibly inside `../../environment/data`:
 
 1. **Pre-create all tool directories as your normal Ubuntu user *before* running `docker compose up`:**
    When a host directory already exists before Docker starts, Docker preserves its existing user ownership instead of creating it as `root`.
@@ -63,12 +63,12 @@ sudo chown -R 1000:1000 environment/data/prometheus_data
    > **Exception for MySQL:** Do **not** add `user: "1000:1000"` to the `mysql` service, as the official MySQL entrypoint script must start as `root` to initialize system tables before stepping down to its internal `mysql` user. Rely on `mkdir -p environment/data/db_data` beforehand instead.
 
 3. **Ensure Git ignores all runtime volume data:**
-   Keep `environment/data/` listed in `.gitignore` so binary database and time-series files are never tracked by Git.
+   Keep `../../environment/data` listed in `.gitignore` so binary database and time-series files are never tracked by Git.
 
 ---
 
 ### Strategy B: Use Docker Named Volumes (Recommended for Zero Permission Issues)
-If you do not need to inspect raw binary files directly inside `environment/data/`, let Docker manage persistence internally via **Named Volumes**:
+If you do not need to inspect raw binary files directly inside `../../environment/data`, let Docker manage persistence internally via **Named Volumes**:
 
 ```yaml
 services:

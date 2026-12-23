@@ -43,8 +43,8 @@ Use these core types for Java application code (`ddd-domain`, `ddd-application`,
 | **`refactor`** | None | Restructuring code (e.g., DDD package reorganization, constructor injection) without changing behavior. | `refactor(ddd-infrastructure): replace field injection with @RequiredArgsConstructor` |
 | **`perf`** | `PATCH` | Performance optimization (e.g., adding L2 Redis cache, tuning connection pools). | `perf(ddd-application): add Redis L2 read-through cache for TicketDetail` |
 | **`test`** | None | Adding or updating unit/integration tests without touching production code. | `test(ddd-domain): add unit tests for TicketDetailDomainServiceImpl` |
-| **`docs`** | None | Documentation-only changes (`README.md`, `ARCHITECTURE.md`, Javadocs, runbooks). | `docs(architecture): document DDD module dependency chain` |
-| **`build`** | None | Build system (`pom.xml`, `build.gradle`), Maven/Gradle dependencies, or `Dockerfile` changes. | `build(ddd-infrastructure): add mysql-connector-j runtime dependency` |
+| **`docs`** | None | Documentation-only changes (`../../README.md`, `ARCHITECTURE.md`, Javadocs, runbooks). | `docs(architecture): document DDD module dependency chain` |
+| **`build`** | None | Build system (`../../pom.xml`, `build.gradle`), Maven/Gradle dependencies, or `Dockerfile` changes. | `build(ddd-infrastructure): add mysql-connector-j runtime dependency` |
 | **`style`** | None | Formatting, whitespace, missing semicolons, or Checkstyle fixes with zero logic change. | `style(ddd-domain): format TicketDetail entity imports` |
 | **`revert`** | Varies | Reverting a previous commit (include the reverted commit hash in the body). | `revert: feat(ddd-application): enable L1 local cache` |
 
@@ -65,7 +65,7 @@ In real-world projects, infrastructure, containerization (`environment/docker.ym
 ### When to Use Each in This Project
 
 * **Use `chore(infra):` (or `chore(env):`) when:**
-  * Setting up local developer environment files (`environment/docker.yml`, `.gitignore`, local database init scripts).
+  * Setting up local developer environment files (`environment/docker.yml`, `../../.gitignore`, local database init scripts).
   * Updating routine repository configs or Spring Boot local properties (`application.yml`).
   * *Example:* `chore(infra): add docker mysql service, init script, and ignore db data`
 * **Use `ops(<scope>):` when:**
@@ -101,6 +101,6 @@ Always use a clear, lowercase scope matching the affected DDD module or function
 > When generating Git commit messages for this repository, strictly adhere to the following rules:
 > 1. Format the header as `<type>(<scope>): <imperative lowercase description>` under 50 characters with no trailing period.
 > 2. Allowed `<type>` values: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `style`, `ci`, `chore`, `ops`.
-> 3. Use `ops(<scope>):` for observability (Prometheus, Grafana, Kibana, exporters), Redis/MySQL clustering, and production runtime operations; use `chore(infra):` for local developer Docker setup and `.gitignore` maintenance.
+> 3. Use `ops(<scope>):` for observability (Prometheus, Grafana, Kibana, exporters), Redis/MySQL clustering, and production runtime operations; use `chore(infra):` for local developer Docker setup and `../../.gitignore` maintenance.
 > 4. Include a blank line followed by concise `- ` bullet points wrapped at 72 characters explaining **why** the change was made.
 > 5. Never mix unrelated concerns (e.g., do not combine `docs` or `chore` changes into a `feat` commit).

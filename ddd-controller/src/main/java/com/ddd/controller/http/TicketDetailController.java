@@ -44,18 +44,34 @@ public class TicketDetailController {
     }
 
     /**
-     * Get ticket detail
+     * Get ticket detail using Redis L2 Cache
      *
      * @param ticketId
      * @param detailId
      *
      * @return ResultUtil
      */
-    @GetMapping("/{ticketId}/detail/{detailId}")
-    public ResultMessage<TicketDetailDTO> getTicketDetail (
+    @GetMapping("/l2-cache/{ticketId}/detail/{detailId}")
+    public ResultMessage<TicketDetailDTO> getTicketDetailL2Cache (
         @PathVariable("ticketId") Long ticketId,
         @PathVariable("detailId") Long detailId
     ) {
-        return ResultUtil.data(ticketDetailAppService.getTicketDetailById(detailId));
+        return ResultUtil.data(ticketDetailAppService.getTicketDetailByIdL2Cache(detailId));
+    }
+
+    /**
+     * Get ticket detail directly from DB
+     *
+     * @param ticketId
+     * @param detailId
+     *
+     * @return ResultUtil
+     */
+    @GetMapping("/no-cache/{ticketId}/detail/{detailId}")
+    public ResultMessage<TicketDetailDTO> getTicketDetailLoCache (
+            @PathVariable("ticketId") Long ticketId,
+            @PathVariable("detailId") Long detailId
+    ) {
+        return ResultUtil.data(ticketDetailAppService.getTicketDetailByIdNoCache(detailId));
     }
 }
