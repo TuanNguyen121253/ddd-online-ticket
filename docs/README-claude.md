@@ -109,11 +109,11 @@ This table is about the **software**. The index below is about the **documents**
 
 | Feature | Status | Evidence |
 | --- | --- | --- |
+| Resilience4j circuit breaker and rate limiter | Implemented |     |
 | Direct MySQL read | Implemented | Load tested |
 | Redis cached read | Implemented | Load tested |
 | L1 local cache | To confirm `[VERIFY 3]` |     |
 | Redisson distributed lock | To confirm `[VERIFY 3]` |     |
-| Resilience4j circuit breaker and rate limiter | To confirm `[VERIFY 3]` |     |
 | Safe ordering (no overselling) | To confirm |     |
 | Several app instances | Planned |     |
 
@@ -146,7 +146,7 @@ This table is about the **software**. The index below is about the **documents**
 | --- | --- | --- |
 | [Caching and concurrency](./02-system-design/caching-and-concurrency-design.md) | L1 and L2 strategy, locks, penetration, stampede, avalanche | Exists |
 | [Resilience](./02-system-design/resilience-and-fault-tolerance.md) | Circuit breaker and rate limiter design | Exists |
-| [Cache specification](./02-system-design/cache-specification.md) | Keys, TTL, invalidation, failures | Draft |
+| [Cache specification](./02-system-design/cache/cache-specification.md) | Keys, TTL, invalidation, failures | Exists |
 | [Request flows](./02-system-design/request-flows.md) | Cache hit, cache miss, order | Draft |
 
 ### `03-system-decisions`:
