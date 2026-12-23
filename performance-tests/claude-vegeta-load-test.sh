@@ -104,9 +104,9 @@ for rate in $RATES; do
     #     variables into jq as $u, $r, $n, and $s (preventing syntax errors if URL has special chars).
     #   - `.latencies."50th"/1e6` divides nanoseconds by 1,000,000 (1e6) to convert to milliseconds.
     #   - `| @csv` formats the 9-item array as a valid, properly quoted CSV row.
-    vegeta report -type=json < "$name.bin" |
-      jq -r --arg r "$rate" --arg n "$run" --arg s "$start" \
-        '[$r, $n, $s, .success*100, .throughput, .latencies."50th"/1e6, .latencies."99th"/1e6, .latencies.max/1e6] | @csv' \
+    vegeta report -type=json < "$name.bin" | \
+      jq -r --arg u "$URL" --arg r "$rate" --arg n "$run" --arg s "$start" \
+        '[$u, $r, $n, $s, .success*100, .throughput, .latencies."50th"/1e6, .latencies."95th"/1e6, .latencies."99th"/1e6, .latencies.max/1e6] | @csv' \
         >> "$OUT/summary.csv"
   done
 done
