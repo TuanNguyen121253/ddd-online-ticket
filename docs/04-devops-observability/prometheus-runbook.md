@@ -52,7 +52,7 @@ Open your browser or run `curl` to verify Actuator and the Prometheus scrape end
 
 > **Expected Result (Screenshot 1):**  
 > Navigating to `http://localhost:1122/actuator` displays the JSON `_links` index containing `"self"`, `"health"`, and `"prometheus"`.  
-> ![Prometheus Actuator Endpoints](imagesrometheus-actuator-endpoints.png)`)
+> ![Prometheus Actuator Endpoints](images/prometheus-actuator-endpoints.png)`)
 
 ---
 
@@ -63,7 +63,7 @@ Open the Prometheus web UI to confirm Prometheus is actively scraping your Sprin
 
 > **Expected Result (Screenshot 2):**  
 > Under the job name defined in `prometheus.yml`, the target endpoint (`host.docker.internal:1122/actuator/prometheus` or `<host-ip>:1122/actuator/prometheus`) displays **State: `UP`** (in green) with a recent `Last Scrape` timestamp and zero errors.  
-> ![Prometheus Targets](imagesrometheus-targets.png)`)*
+> ![Prometheus Targets](images/prometheus-targets.png)`)*
 
 ---
 

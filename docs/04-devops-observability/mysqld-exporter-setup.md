@@ -138,4 +138,4 @@ Displaying mysqld-exporter-v0.21.0-setup.md.
 5. Set the time range (top-right) to **`Last 5 minutes`** and auto-refresh to **`5s`** to monitor live MySQL connections, QPS (queries per second), InnoDB buffer pool usage, and slow queries.
 
 > **Verification Screenshot (MySQL Overview Dashboard):**  
-> ![MySQL Overview Dashboard](imagesrafana-mysql-overview.png)
+> ![MySQL Overview Dashboard](images/grafana-mysql-overview.png)
