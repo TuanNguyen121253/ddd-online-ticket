@@ -55,7 +55,7 @@ docker exec -it <mysql-container-name> mysql -u root -p -e "USE <your_db_name>; 
 docker exec -it <mysql-container-name> mysql -u root -p -e "USE <your_db_name>; SELECT * FROM ticket_detail;"
 ```
 
-> **Important Docker Volume Note:** MySQL only executes `environment/mysql/init/database_init.sql` the **very first time** the data volume (`../../../environment/data/db_data`) is initialized. If you edit `database_init.sql` later, you must either run the SQL manually or delete `environment/data/db_data` and recreate the container (`docker compose -f environment/docker.yml up -d --force-recreate`).
+> **Important Docker Volume Note:** MySQL only executes `environment/mysql/init/database_init.sql` the **very first time** the data volume (`../../environment/data/db_data`) is initialized. If you edit `database_init.sql` later, you must either run the SQL manually or delete `environment/data/db_data` and recreate the container (`docker compose -f environment/docker.yml up -d --force-recreate`).
 
 ---
 

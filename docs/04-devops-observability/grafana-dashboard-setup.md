@@ -82,7 +82,7 @@ flowchart TD
 
 Ensure the following configurations are present across your Docker, Prometheus, and Spring Boot files before starting the stack.
 
-### 2.1 `environment/docker-compose-dev.yml`
+### 2.1 `../../environment/docker-compose-dev.yml`
 Configure `prometheus` with `host.docker.internal` (so it can reach Spring Boot running on your Ubuntu host) and attach `node-exporter` and `grafana` to `pre-event-network`:
 
 ```yaml
@@ -135,7 +135,7 @@ volumes:
 
 ---
 
-### 2.2 `environment/prometheus/prometheus.yml`
+### 2.2 `../../environment/prometheus/prometheus.yml`
 Define scrape jobs for both `node-exporter` (inside Docker) and your Spring Boot application (on the Ubuntu host):
 
 ```yaml
@@ -158,7 +158,7 @@ scrape_configs:
 
 ---
 
-### 2.3 `ddd-start/src/main/resources/application.yml`
+### 2.3 `../../ddd-start/src/main/resources/application.yml`
 Expose Actuator endpoints and attach the `application` metric tag required by Grafana's Spring Boot dashboards:
 
 ```yaml
@@ -185,7 +185,7 @@ management:
 
 ## . Start the Monitoring Containers
 
-Start Grafana and Node Exporter alongside your existing services using `environment/docker-compose-dev.yml`:
+Start Grafana and Node Exporter alongside your existing services using `../../environment/docker-compose-dev.yml`:
 
 ```bash
 docker compose -f environment/docker-compose-dev.yml up -d
@@ -201,13 +201,13 @@ Verify in Prometheus (`http://localhost:9090/targets`) that both **`banvetau-nod
    * **Username:** `admin`
    * **Password:** `admin` (configured via `GF_SECURITY_ADMIN_PASSWORD` in `docker-compose-dev.yml`)
 2. Navigate to **Connections** ➔ **Data sources** ➔ **Add data source** ➔ **Prometheus**.
-   ![Prometheus Data Source](./images/grafana-prometheus-data-source-1.png)
+   ![Prometheus Data Source](imagesrafana-prometheus-data-source-1.png)
 
 3. Set **Prometheus server URL** to the Docker container address (do **not** use `localhost`, as Grafana runs inside its own container):
    ```text
    http://pre-event-prometheus:9090
    ```
-   ![Prometheus Server Url](./images/grafana-prometheus-server-url-2.png)
+   ![Prometheus Server Url](imagesrafana-prometheus-server-url-2.png)
 
 4. Click **Save & test** and confirm the green message: *"Successfully queried the Prometheus API"*.
 
@@ -218,12 +218,12 @@ Verify in Prometheus (`http://localhost:9090/targets`) that both **`banvetau-nod
 ### Dashboard A: Host System Metrics (Node Exporter)
 1. In Grafana, click **`+` (Create)** in the top-right menu ➔ **Import dashboard**.
 2. Enter Dashboard ID **`1860`** (*Node Exporter Full*) and click **Load**.
-   ![Node Exporter Import Id](./images/grafana-node-exporter-import-id-1.png)
+   ![Node Exporter Import Id](imagesrafana-node-exporter-import-id-1.png)
 3. Select your **Prometheus** data source from the dropdown and click **Import**.
 4. Set the time range (top-right) to **`Last 5 minutes`** and refresh rate to **`5s`** to view live CPU, memory, and disk usage.
 
 > **Verification Screenshot (Node Exporter):**  
-> ![Node Exporter Dashboard](./images/grafana-node-exporter-dashboard-2.png)
+> ![Node Exporter Dashboard](imagesrafana-node-exporter-dashboard-2.png)
 
 ---
 
@@ -235,7 +235,7 @@ Verify in Prometheus (`http://localhost:9090/targets`) that both **`banvetau-nod
 4. Confirm the top-left **Application** dropdown auto-selects **`ddd-online-ticket`** (populated via `management.metrics.tags.application` in `application.yml`).
 
 > **Verification Screenshot (Spring Boot JVM & HTTP Metrics):**
-> ![Spring Boot 3 Dashboard](./images/grafana-spring-boot-3-dashboard.png)
+> ![Spring Boot 3 Dashboard](imagesrafana-spring-boot-3-dashboard.png)
 
 ### Note on Legacy JVM Dashboards (`4701` vs. `19004`):
 Avoid importing the older **JVM (Micrometer) Dashboard (`ID: 4701`)**. It relies on deprecated Grafana legacy graph panels, outdated data source UID variables (`${DS_PROMETHEUS}`), and Spring Boot 2 metric conventions—which causes panels to display **`N/A`** even when Prometheus is actively scraping your application.

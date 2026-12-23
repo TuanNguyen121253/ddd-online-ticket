@@ -33,7 +33,7 @@ flowchart LR
 
 * **`DATA_SOURCE_NAME` was removed in v0.15.0:** In v0.21.0, `DATA_SOURCE_NAME` is completely ignored for security reasons (environment variables leak passwords in `docker inspect`). Always use `.my.cnf`.
 * **Ubuntu 26.04 Permission Fix (`UID 65534`):** The `mysqld_exporter` container runs as `nobody` (`UID 65534`). Setting ownership of `./mysqld-exporter/.my.cnf` to `65534:65534` with `600` permissions allows the container to read it while protecting your password from other local users.
-* **Git Safety Reminder:** Remember to add `mysqld-exporter/.my.cnf` to your `.gitignore` file so you never commit database passwords to version control.
+* **Git Safety Reminder:** Remember to add `mysqld-exporter/.my.cnf` to your `../../.gitignore` file so you never commit database passwords to version control.
 
 ---
 
@@ -138,4 +138,4 @@ Displaying mysqld-exporter-v0.21.0-setup.md.
 5. Set the time range (top-right) to **`Last 5 minutes`** and auto-refresh to **`5s`** to monitor live MySQL connections, QPS (queries per second), InnoDB buffer pool usage, and slow queries.
 
 > **Verification Screenshot (MySQL Overview Dashboard):**  
-> ![MySQL Overview Dashboard](./images/grafana-mysql-overview.png)
+> ![MySQL Overview Dashboard](imagesrafana-mysql-overview.png)

@@ -5,7 +5,7 @@ To satisfy our **High Traffic** and **High Concurrency** non-functional requirem
 
 ---
 
-## Configuration (`ddd-start/src/main/resources/application.yml`)
+## Configuration (`../../ddd-start/src/main/resources/application.yml`)
 
 ```yaml
 resilience4j:
@@ -62,18 +62,18 @@ flowchart LR
 Monitored via `/actuator/health` and `/actuator/circuitbreakers` during testing:
 
 ### 1. Source code
-![Source code](./images/resilience4j-high-traffic-circuit-breaker-code.png)
+![Source code](images/resilience4j-high-traffic-circuit-breaker-code.png)
 ### 2. `CLOSED` State (Healthy Baseline)
 * **Behavior:** Calls execute normally; failure rate is below `50%` (or fewer than `5` calls recorded in the `10s` window).
-![Actuator CircuitBreaker start CLOSED State](./images/resilience4j-high-traffic-circuit-breaker-closed-start.png)
+![Actuator CircuitBreaker start CLOSED State](images/resilience4j-high-traffic-circuit-breaker-closed-start.png)
 
 ### 3. `OPEN` State (Threshold Breached — Fail-Fast Active)
 * **Behavior:** At least `5` calls occurred within `10s` with `>= 50%` failures. Actuator reports `"state": "OPEN"` and all requests fail immediately for `50s`.
-![Actuator CircuitBreaker OPEN State](./images/resilience4j-high-traffic-circuit-breaker-open.png)
+![Actuator CircuitBreaker OPEN State](images/resilience4j-high-traffic-circuit-breaker-open.png)
 
 ### 4. `HALF_OPEN` State (Recovery Testing)
 * **Behavior:** After `50s` elapses, Actuator reports `"state": "HALF_OPEN"`
-![Actuator CircuitBreaker HALF_OPEN State](./images/resilience4j-high-traffic-circuit-breaker-half-open.png)
+![Actuator CircuitBreaker HALF_OPEN State](images/resilience4j-high-traffic-circuit-breaker-half-open.png)
 
 * Permits `3` successful calls to close the circuit.
-![Actuator CircuitBreaker CLOSED State](./images/resilience4j-high-traffic-circuit-breaker-closed.png)
+![Actuator CircuitBreaker CLOSED State](images/resilience4j-high-traffic-circuit-breaker-closed.png)

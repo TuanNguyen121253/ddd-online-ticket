@@ -69,7 +69,7 @@ Create a dedicated directory in the project root to store future k6 scripts, Veg
 mkdir -p performance-tests/reports
 ```
 
-Add the following line to your root `.gitignore` so large benchmark output files (`*.bin`, `*.html`, `*.json`) are not tracked by Git:
+Add the following line to your root `../../.gitignore` so large benchmark output files (`*.bin`, `*.html`, `*.json`) are not tracked by Git:
 ```text
 performance-tests/reports/
 ```
@@ -90,5 +90,5 @@ performance-tests/reports/
    # 3. Reset back to Ubuntu default manually after testing (or simply close the terminal tab)
    ulimit -n 1024
    ```
-2. **Start Docker & Spring Boot:** Ensure MySQL, Redis, Prometheus, Grafana (`environment/docker-compose-dev.yml`), and `ddd-start` (`port 1122`) are all running.
+2. **Start Docker & Spring Boot:** Ensure MySQL, Redis, Prometheus, Grafana (`../../environment/docker-compose-dev.yml`), and `ddd-start` (`port 1122`) are all running.
 3. **Open Grafana Dashboards (`http://localhost:3000`):** Set auto-refresh to **`5s`** on **Spring Boot 3.x (`ID: 19004`)**, **Node Exporter (`ID: 1860`)**, and **MySQL Overview (`ID: 7362`)** to observe live system behavior during tests.
