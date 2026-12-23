@@ -27,6 +27,7 @@ In `v1.0`, `GET /ticket/{activityId}/detail/{id}` implements a standard **Read-T
                  └──► [Null]  ──► Do NOT cache (Known v1.0 Penetration Risk)
 ```
 
+![Redis L2 Cache-Aside Pattern](./images/v1.0.0-redis-cache-aside-pattern.png)
 ---
 
 ## 2. Key Naming & Data Schema Specification
