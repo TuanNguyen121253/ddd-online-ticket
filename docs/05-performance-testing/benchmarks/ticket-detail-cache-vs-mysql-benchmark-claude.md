@@ -24,8 +24,11 @@
 | Machine | Lenovo ThinkPad T14s Gen 2, 12 cores, 13 GiB RAM (4.7 GiB available), 4 GiB swap |
 | OS | Ubuntu 26.04 LTS, kernel 7.x |
 | Application | Java 21.0.13.1, Spring Boot 3.x (`ddd-online-ticket`), port 1122 |
+| Caching pattern (`v1`) | Unlocked Cache-Aside (`TicketDetailCacheService` -> `RedisInfrasServiceImpl`) |
 | Limits | Tomcat max threads 200, HikariCP pool 20 (see the pool note below) |
 | Heap | Initial 224 MB, max 3,572 MB |
+| Redis `maxclients` | 10,000 (checked on the server) |
+| MySQL `max_connections` | 151 (checked on the server) |
 | Data stores | `mysql:8.0`, `redis:8.12.1` (both Docker) |
 | Observability | Prometheus 3.16.0, Grafana 13.3.2, node_exporter 1.13.1, mysqld_exporter 0.21.0 |
 | Load tool | Vegeta 12.13.0, native, same machine over loopback |
@@ -72,6 +75,62 @@ xychart-beta
     bar [100, 19.2, 19.6]
 ```
 
+## Cache-Aside Pattern Analysis
+
+### How Cache-Aside Affected This Test
+The `/l2-cache/` endpoint uses an **unlocked Cache-Aside (lazy-loading)** flow:
+1. Application checks Redis (`GET PRO_TICKET:ITEM:{id}`).
+2. On **hit**, it returns the deserialized `TicketDetail` without touching MySQL.
+3. On **miss**, it queries MySQL, writes the result to Redis (`SET`), and returns it.
+
+**Impact on the benchmark numbers:**
+- **Best-case bias (100% steady-state hit ratio):** Because Vegeta hammered a single pre-warmed ticket ID (`1`), only the very first request hit MySQL; the remaining ~1.2 million requests per run were pure Redis reads. This isolated the **maximum read ceiling of the Redis + Jackson path** (`10,000–12,000 RPS`) rather than mixed read/miss behavior.
+- **No lock coordination overhead:** Because `v1` skips distributed locking (`Redisson RLock`) on cache hits, Redis calls had zero lock round-trips, keeping `p50` sub-millisecond (`0.52–0.62 ms`).
+- **Per-request network & deserialization cost:** Even on a 100% hit ratio, Cache-Aside still requires a loopback TCP call to Redis and Jackson `LinkedHashMap -> TicketDetail` conversion on every request—creating minor GC pressure (`p99` rising from `48 ms` at 8k RPS to `110 ms` at 10k RPS).
+
+### Potential Problems with Unlocked Cache-Aside in Production
+
+| Failure Mode | What Happens in Code (`v1`) | Production Risk Under High Concurrency |
+| --- | --- | --- |
+| **Cache Stampede (Breakdown)** | No `Redisson RLock` guards the DB fallback on a cache miss. | If a hot ticket key expires or is flushed while 10,000 RPS is hitting the endpoint, hundreds of concurrent threads miss Redis simultaneously and stampede MySQL (`151` `max_connections` ceiling). |
+| **Cache Penetration** | `if (Objects.nonNull(ticketDetail))` skips writing `null` results to Redis. | Repeated requests for non-existent IDs (e.g., `/detail/999999`) miss Redis every single time, funneling 100% of traffic straight into MySQL. |
+| **Stale Data on Writes** | Cache entries currently have no TTL (`-1`) and no invalidation hook. | Updating ticket stock or sale times in MySQL leaves stale data in Redis indefinitely until manually deleted. |
+| **Cache Avalanche** | Fixed TTLs (once added without jitter) expire together. | Bulk-loaded event tickets expiring at the exact same second trigger synchronized DB spikes. |
+
+## Connection limits and the bottleneck
+
+`maxclients` and `max_connections` limit **connections open at the same time**, not requests per second. The app reuses a small set of connections for many requests.
+
+| Limit | What the app would normally open (to confirm) | Is it the bottleneck? |
+| --- | --- | --- |
+| Redis: 10,000 | Lettuce shares one connection by default; a Redisson pool defaults to 64 | Unlikely |
+| MySQL: 151 | HikariCP pool of 20, plus exporter and admin sessions | Unlikely with one app instance |
+
+With a pool of 20, about 7 app instances (140 connections) would come close to MySQL's 151, leaving little room for other sessions.
+
+### By request rate (Redis cache)
+
+| RPS | Evidence | Reading |
+| --- | --- | --- |
+| 8,000 | 3 of 3 runs at 100%; median p99 48 ms, one run 263 ms | Works; tail already varies |
+| 10,000 | 3 of 3 runs at 100%; median p99 110 ms | Highest reliable rate; just over a 100 ms target |
+| 12,000 | 1 of 3 runs collapsed (90.6% success) | **Edge of the bottleneck** |
+| 14,000 | Not tested | Likely to fail, since 12,000 is unstable; measure it |
+| 15,000 | 3 of 3 runs collapsed (about 75% success) | Overloaded |
+
+**The cached bottleneck starts between 10,000 and 12,000 RPS.** For direct MySQL it lies between 2,000 and 4,000 RPS. Which resource runs out is not yet known.
+
+### Confirm during a run
+
+| Check | Command or metric | The limit is involved if |
+| --- | --- | --- |
+| Redis connections | `redis-cli INFO clients` | `connected_clients` approaches 10,000 |
+| Redis refusals | `redis-cli INFO stats` | `rejected_connections` rises |
+| MySQL peak connections | `SHOW GLOBAL STATUS LIKE 'Max_used_connections';` | It reaches 151 |
+| MySQL refusals | `SHOW GLOBAL STATUS LIKE 'Connection_errors_max_connections';` | It rises |
+
+Raising either limit is not recommended unless these checks show it is being reached.
+
 ## Why the cache does better
 
 | Per request | Redis cache hit | Direct MySQL |
@@ -109,20 +168,23 @@ Observed: active connections 0 to 9, many idle, system load 200% to 500%, and ga
 - Runs followed each other without restarts, so an earlier overload may affect later runs.
 - Only read requests were tested. Nothing here covers ordering or overselling.
 
-## Next improvements, in order
+## Next improvements
 
-| # | Change | Why | Proof it worked |
+## Next Improvements (`v1.1.0` Target)
+
+| # | Immediate Change | Why | Proof It Worked |
 | --- | --- | --- | --- |
-| 1 | Move Actuator to its own port (`management.server.port`) | Keep metrics visible under load | No gaps in graphs |
-| 2 | Restart between test sets; save error list, `gc.log`, `vmstat 1`, thread dump | Find the real cause | A named bottleneck with evidence |
-| 3 | Run Vegeta on a second machine | Separate client limits from server limits | Full requested rate is sent |
-| 4 | Fix heap (`-Xms1g -Xmx1g`) | Avoid heap resizing under load | Lower p99 spread |
-| 5 | Narrow the limits: cache at 10,500 to 11,500; MySQL at 2,500 to 3,500 | Accurate comparison | Breaking points within 500 RPS |
-| 6 | Add a local cache in front of Redis | Fewer network calls for hot tickets | Lower Redis commands per second, lower p99 |
-| 7 | Add load shedding (rate limit, short timeouts) | Fail fast instead of collapsing | Throughput stays level past the limit |
-| 8 | Run several instances behind a load balancer, on more hardware | Scale out | Capacity grows with instances |
+| 1 | Add L1 local cache (Caffeine/Guava) in front of Redis | Eliminates network & JSON deserialization for hot tickets | Lower Redis ops/s, lower `p99`, >15k RPS |
+| 2 | Guard cache misses with Redisson lock + short-TTL null markers | Prevents cache stampede & penetration on miss | `FLUSHDB` attack causes `<= 1` MySQL query |
 
-After a collapse, these counters keep their totals even if graphs have gaps: `hikaricp_connections_timeout_total` and `jvm_gc_pause_seconds_sum` (both reset if the app restarts).
+## Potential Test & Tuning Improvements (Optional)
+
+| # | Potential Change | Why | Proof It Worked |
+| --- | --- | --- | --- |
+| 1 | Move Actuator to its own port (`management.server.port: 9091`) | Keeps Prometheus scrapes alive when Tomcat 200 threads saturate | Zero black gaps in Grafana during overload |
+| 2 | Fix JVM heap (`-Xms1g -Xmx1g`) | Avoids heap resizing and Swap pressure on 13 GiB RAM | Lower `p99` latency variance |
+| 3 | Add Resilience4j Rate Limiter / Circuit Breaker | Fails fast (`429 Too Many Requests`) instead of 30s timeouts | Throughput stays flat past breaking point |
+
 
 ## Milestone
 

@@ -1,13 +1,10 @@
-# Roadmap
+# Project Roadmap (`ddd-online-ticket`)
 
-Proposed. Each version answers one question, with evidence, before the next starts.
+Each milestone builds one core high-concurrency capability, verified with Vegeta/k6 benchmarks and Grafana metrics before moving to the next.
 
-| Version | Build | Question | Done when | Status |
-| --- | --- | --- | --- | --- |
-| v1.0.0 | Redis read cache | How much does it help? | Report compares cache and MySQL | Measured |
-| v1.1.0 | Metrics, timeouts, load shedding | Why did it collapse, and can it fail safely? | Cause shown with evidence | Planned |
-| v1.2.0 | Invalidation, stampede protection | How stale can data be? | Failure tests pass | Planned |
-| v2.0.0 | Safe ordering | Can it ever oversell? | 10,000 attempts on 100 tickets sell exactly 100 | Planned |
-| v3.0.0 | Several instances, Redis failover | What breaks when a node dies? | Kill tests recorded | Planned |
-| v4.0.0 | Queue, outbox, reservation expiry | What if a message arrives twice or never? | No lost or duplicate orders | Planned |
-| v5.0.0 | Read replicas, then sharding | What consistency do we give up? | Trade-off written in an ADR | Planned |
+| Version | Milestone Focus | Core Question to Answer | Done When | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **v1.0.0** | **Redis L2 Read Cache & Observability** | How much faster is Redis L2 than direct MySQL? | Benchmark proves `10k RPS` (`0.62ms p50`) vs `2k RPS` MySQL | **Measured** |
+| **v1.1.0** | **L1 Local Cache + Cache Protection** | Can L1+L2 push past `15k RPS` and survive cache misses? | Caffeine/Guava L1 + Redisson lock + null-TTL survive `FLUSHDB` attack | **Next** |
+| **v2.0.0** | **High-Concurrency Ticket Booking (Write Path)** | Can we prevent overselling under flash-sale traffic? | 10,000 concurrent booking attempts on 100 tickets sell **exactly 100** | **Planned** |
+| **v3.0.0** | **Async Order Processing & Resilience** | How do we decouple DB writes and shed excess load? | Kafka/RabbitMQ async queue + Resilience4j rate limiter tested | **Planned** |

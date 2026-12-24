@@ -98,6 +98,7 @@ Review these questions before tagging any release milestone (`git tag -a`). Ever
 *(Status legend: **implemented** = active in repo | **planned** = scheduled for upcoming milestone)*
 
 ### `00-product` — Requirements & Capacity Targets
+* **[Roadmap (`roadmap.md`)](./00-product/roadmap.md)** *(implemented)* — 4-milestone product and concurrency evolution plan (`v1.0.0` to `v3.0.0`).
 * **Business rules** *(planned)* — Core ticketing domain rules, inventory states, and flash-sale constraints.
 * **Targets and capacity** *(planned)* — Target RPS, `p95`/`p99` latency SLOs, and concurrency capacity goals.
 
@@ -109,8 +110,8 @@ Review these questions before tagging any release milestone (`git tag -a`). Ever
 
 ### `02-system-design` — Distributed Systems, Caching & Resilience
 * **[Caching and concurrency (`caching-and-concurrency-design.md`)](./02-system-design/caching-and-concurrency-design.md)** *(implemented)* — Multi-level cache architecture (L1/L2), Redisson distributed locks, and defenses against Cache Penetration, Stampede, and Avalanche.
+* **[Cache specification (`cache-specification.md`)](./02-system-design/cache-specification.md)** *(implemented)* — Exact Redis key prefixes (`PRO_TICKET:ITEM:{id}`), Jackson serialization rules, connection limits (`10,000` Redis vs. `151` MySQL), and `v1.1.0` lock remediation plan.
 * **[Resilience and fault tolerance (`resilience-and-fault-tolerance.md`)](./02-system-design/resilience-and-fault-tolerance.md)** *(implemented)* — Resilience4j Circuit Breaker and Rate Limiter design to prevent cascading downstream failures.
-* **Cache specification** *(planned)* — Exact Redis key prefixes, TTL jitter formulas, and Pub/Sub invalidation rules.
 * **Request flows** *(planned)* — End-to-end sequence diagrams for read-through caching and locked cache rebuilds.
 
 ### `03-system-decisions` — System Architecture Decision Records

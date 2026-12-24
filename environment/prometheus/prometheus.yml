@@ -55,13 +55,14 @@
       static_configs:
         - targets: ["host.docker.internal:9104"] # MySQL Exporter port: 9104 from docker-compose-dev.yml
       metrics_path: "/metrics"
-#
-#    # 5. REDIS EXPORTER (CACHE METRICS)
-#    # Exposes Redis server performance and operational statistics, including
-#    # connected clients, memory consumption, keyspace hit/miss statistics,
-#    # evicted keys, and replication metrics when available.
-#    - job_name: "banvetau-redis-exporter"
-#      scrape_interval: 5s
-#      static_configs:
-#        - targets: ["host.docker.internal:9121"] # Default Redis Exporter port: 9121
-#      metrics_path: "/metrics"
+
+    # 5. REDIS EXPORTER (CACHE METRICS)
+    # source: https://github.com/oliver006/redis_exporter#prometheus-configuration-to-scrape-multiple-redis-hosts
+    # Exposes Redis server performance and operational statistics, including
+    # connected clients, memory consumption, keyspace hit/miss statistics,
+    # evicted keys, and replication metrics when available.
+    - job_name: "banvetau-redis-exporter"
+      scrape_interval: 5s
+      static_configs:
+        - targets: ["host.docker.internal:9121"] # Default Redis Exporter port: 9121
+      metrics_path: "/metrics"
