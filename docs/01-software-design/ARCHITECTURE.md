@@ -79,11 +79,13 @@ This project follows a **Pragmatic Layered Domain-Driven Design (DDD)** architec
 ## 3. Module-by-Module Breakdown
 
 ### 3.1 `ddd-start` Module (Bootstrap & Assembly)
-The runnable entry point of the application. Contains no business logic; responsible only for launching Spring Boot and loading environment configurations.
+The runnable entry point of the application. Contains no business logic; responsible only for launching Spring Boot, loading environment configurations, and emitting runtime load-test telemetry.
 * **Direct Dependency:** `ddd-controller` (pulls in `ddd-application`, `ddd-infrastructure`, and `ddd-domain` transitively).
+* **Local Execution (IntelliJ IDEA):** Launched via the `Java DDD Online Ticket` Application Run/Debug Configuration (`Java 21 SDK`, `-cp ddd-start`, main class `com.ddd.StartApplication`, working directory set to the repository root `.../ddd-online-ticket`).
 * **Packages & Files:**
-  * `com.ddd.start.StartApplication`: Annotated with `@SpringBootApplication(scanBasePackages = "com.ddd")`, `@EnableJpaRepositories(basePackages = "com.ddd")`, and `@EntityScan(basePackages = "com.ddd")`.
-  * `src/main/resources/application.yml`: Configures server port (`1122`), MySQL datasource, JPA/Hibernate settings, Jackson pretty-printing, and `spring.data.redis` connection properties (`127.0.0.1:6319`).
+  * `com.ddd.StartApplication`: Annotated with `@EnableScheduling`, `@SpringBootApplication(scanBasePackages = "com.ddd")`, `@EnableJpaRepositories(basePackages = "com.ddd")`, and `@EntityScan(basePackages = "com.ddd")`.
+  * `com.ddd.config.RuntimePoolMonitor`: Annotated with `@Component`. Logs startup configuration limits (`[Config-*]`) for Tomcat, Jackson, HikariCP, JPA, Redis/Redisson, Resilience4j, and JVM/OS file descriptors, samples peak thread/connection usage every `100ms`, and logs 1-second delta telemetry (`[Live]`) and saturation warnings (`[Alert]`) into `app.log` during active traffic.
+  * `src/main/resources/application.yml`: Configures server port (`1122`), Tomcat worker threads (`max: 200`) and `mbeanregistry.enabled: true` (exposing `tomcat.threads.*` metrics to Spring Boot Actuator and Prometheus), file logging (`logging.file.name: app.log`, written to the repository root working directory), MySQL datasource (`localhost:3316/vetautet`), JPA/Hibernate settings (`ddl-auto: none`), Jackson pretty-printing, Resilience4j instances, and `spring.data.redis` connection properties (`127.0.0.1:6319`).
 
 ---
 
