@@ -2,7 +2,7 @@
 
 A learning project for **Java 21, Spring Boot 3, Domain-Driven Design (DDD) and high-concurrency, distributed system design**.
 
-- **Current milestone:** `v1.2.0`, Guava L1 local cache + Redis L2 cache + Redisson distributed lock (`v1.0.0` L2 cached reads: **10,000 RPS** with no errors, p50 0.62 ms, p99 110 ms `[VERIFY 2]`; `v1.1.0` locked L2 reads: **10,000–12,000 RPS** with `maxThreads=10` and up to **15,000 RPS** with `maxThreads=200`; `v1.2.0` L1+L2 benchmark pending).
+- **Current milestone:** `v1.2.0`, Guava L1 local cache + Redis L2 cache + Redisson distributed lock + Java 21 Virtual Threads. Measured L1+L2 cached reads: **20,000 RPS** with 100% HTTP 200 success (`p50 0.73 ms`, `p99 102.6–114.6 ms`) and up to **24,560 RPS** (`100%` success, bounded by single-host CPU/2,000-connection cap) — see [v1.2 report](05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md).
 - **Rules and build commands for AI agents:** [`agents/AGENTS.md`](../agents/AGENTS.md)
 
 ## Start here
@@ -114,7 +114,7 @@ This table is about the **software**. The index below is about the **documents**
 | Direct MySQL read | Implemented | Load tested (`/ticket/no-cache/...`) |
 | Redis cached read (L2) | Implemented | Load tested (`/ticket/l2-cache/...`) |
 | Redisson distributed lock | Implemented | Load tested (`/ticket/distributed-lock-l2-cache/...`) |
-| L1 local cache (Guava) | Implemented | `TicketDetailCacheService` (`/ticket/l1-l2-cache/...`); load test pending |
+| L1 local cache (Guava) + Java 21 Virtual Threads | Implemented | Load tested up to 24.5k RPS ([v1.2 report](05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md)) |
 | Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | Single-instance 10-minute write TTL only |
 | Safe ordering (no overselling) | Planned |     |
 | Several app instances | Planned |     |
@@ -171,10 +171,11 @@ This table is about the **software**. The index below is about the **documents**
 
 | Document | Covers | Document status |
 | --- | --- | --- |
-| [Load testing setup](./05-performance-testing/load-testing-setup.md) | Vegeta 12.13.0, k6, `ulimit -n 65535` | Exists |
-| [Benchmark guide](./05-performance-testing/ticket-detail-benchmark-guide.md) | Step-up tests and percentiles | Exists |
-| [Load generator limits](./05-performance-testing/load-generator-bottleneck-guide.md) | Single-host limits, `LIVE=0` | Exists |
-| [v1.0 report: Redis L2](./05-performance-testing/benchmarks/v1.0-ticket-detail-redis-l2.md) | Cached read vs direct MySQL: cache 10,000 RPS; MySQL passed 2,000 and collapsed at 4,000 | Exists `[VERIFY 6]` |
+| [Load testing setup](./05-performance-testing/load-testing-installation-setup.md) | Vegeta 12.13.0, k6, `ulimit -n 65535` | Exists |
+| [Benchmark guide](./05-performance-testing/ticket-detail-benchmark-guide-gemini.md) | Step-up tests and percentiles | Exists |
+| [Load generator limits](./05-performance-testing/load-generator-vegeta-plot-bottleneck-guide.md) | Single-host limits, `LIVE=0` | Exists |
+| [v1.0 report: Redis L2](./05-performance-testing/benchmarks/v1.1.0-ticket-detail-distributed-lock-cache-tomcat-benchmark.md) | Cached read vs direct MySQL: cache 10,000 RPS; MySQL passed 2,000 and collapsed at 4,000 | Exists `[VERIFY 6]` |
+| [v1.2 report: Guava L1 + Redis L2](./05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md) | Guava L1 + locked Redis L2 + Virtual Threads: 100% success at 15k–24.5k RPS (`0.73ms` p50 at 20k) | Exists |
 
 ### `06-team-guidelines`: how we work
 
