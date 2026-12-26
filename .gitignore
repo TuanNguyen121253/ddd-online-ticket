@@ -49,3 +49,6 @@ environment/mysqld-exporter/.my.cnf
 
 ## Ignore large benchmark output files (*.bin, *.html, *.json)
 performance-tests/reports/
+
+## log
+*.log

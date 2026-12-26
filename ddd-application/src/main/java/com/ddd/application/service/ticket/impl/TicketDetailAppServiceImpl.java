@@ -24,6 +24,14 @@ public class TicketDetailAppServiceImpl implements TicketDetailAppService  {
     TicketDetailCacheService ticketDetailCacheService;
 
     @Override
+    public TicketDetailDTO getTicketDetailByIdNoCache(Long ticketId) {
+        TicketDetail ticketDetail = ticketDetailCacheService.getTicketDetail(ticketId);
+        // mapper to DTO
+        TicketDetailDTO ticketDetailDTO = TicketDetailMapper.toDTO(ticketDetail);
+        return ticketDetailDTO;
+    }
+
+    @Override
     public TicketDetailDTO getTicketDetailByIdL2Cache(Long ticketId) {
         TicketDetail ticketDetail = ticketDetailCacheService.getTicketDetailL2Cache(ticketId);
         // mapper to DTO
@@ -32,8 +40,8 @@ public class TicketDetailAppServiceImpl implements TicketDetailAppService  {
     }
 
     @Override
-    public TicketDetailDTO getTicketDetailByIdNoCache(Long ticketId) {
-        TicketDetail ticketDetail = ticketDetailCacheService.getTicketDetail(ticketId);
+    public TicketDetailDTO getTicketDetailByIdL2CacheWithDistributedLock(Long ticketId) {
+        TicketDetail ticketDetail = ticketDetailCacheService.getTicketDetailByIdL2CacheWithDistributedLock(ticketId);
         // mapper to DTO
         TicketDetailDTO ticketDetailDTO = TicketDetailMapper.toDTO(ticketDetail);
         return ticketDetailDTO;
