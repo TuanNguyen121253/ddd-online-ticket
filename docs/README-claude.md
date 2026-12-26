@@ -109,12 +109,12 @@ This table is about the **software**. The index below is about the **documents**
 
 | Feature | Status | Evidence |
 | --- | --- | --- |
-| Resilience4j circuit breaker and rate limiter | Implemented |     |
+| Resilience4j circuit breaker and rate limiter | Configured, not used by any endpoint |     |
 | Direct MySQL read | Implemented | Load tested |
 | Redis cached read | Implemented | Load tested |
-| L1 local cache | To confirm `[VERIFY 3]` |     |
-| Redisson distributed lock | To confirm `[VERIFY 3]` |     |
-| Safe ordering (no overselling) | To confirm |     |
+| L1 local cache (Guava) | Planned |     |
+| Redisson distributed lock | Implemented | Load tested |
+| Safe ordering (no overselling) | Planned |     |
 | Several app instances | Planned |     |
 
 ---
@@ -137,8 +137,9 @@ This table is about the **software**. The index below is about the **documents**
 | --- | --- | --- |
 | [Architecture](./01-software-design/ARCHITECTURE.md) | Module dependencies, packages, stereotypes | Exists |
 | [Object layers](./01-software-design/object-layer-architecture.md) | VO, DTO, Command, Query, Entity | Exists |
-| [Data model](./01-software-design/data-model.md) | Tables, ownership, indexes | Draft |
-| [API contract](./01-software-design/api-contract.md) | Endpoints and error codes | Draft |
+| [Data model](./01-software-design/data-model.md) | Tables, ownership, indexes | Exists |
+| [API contract](./01-software-design/api-contract.md) | Endpoints and error codes | Exists |
+| [Domain dependency problem](./01-software-design/domain-dependency-problem.md) | Why the domain depends on JPA and Spring, and the fix | Exists |
 
 ### `02-system-design`: runtime behavior
 

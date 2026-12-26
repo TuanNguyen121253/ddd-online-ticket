@@ -86,7 +86,7 @@ flowchart LR
 
 | Step | Solves | New problem it brings |
 | --- | --- | --- |
-| Local cache (Caffeine) | Network trip to Redis for hot keys | Copies can differ between instances |
+| Local cache (Guava) | Network trip to Redis for hot keys | Copies can differ between instances |
 | Several app instances + Nginx | One process as the limit and single failure point | No state may live only in one instance |
 | Message queue (Kafka or RabbitMQ) | Bursts of orders | Delayed results, duplicate delivery, failed messages |
 | Outbox pattern | Database saved but message lost | Extra table and publisher |

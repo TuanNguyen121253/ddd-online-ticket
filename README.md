@@ -1,6 +1,6 @@
 # Online Ticket System (DDD Architecture)
 
-A high-concurrency online ticket booking backend built with **Java 21**, **Spring Boot 3.4.5**, and **Domain-Driven Design (DDD)**.
+A high-concurrency online ticket booking backend built with **Java 21**, **Spring Boot 3.3.5**, and **Domain-Driven Design (DDD)**.
 
 ---
 
@@ -31,13 +31,13 @@ ddd-start
   └──▶ ddd-controller ──▶ ddd-application ──▶ ddd-domain ◀── ddd-infrastructure
                           └──▶ ddd-infrastructure
 ```
-> **Rule:** `ddd-domain` has zero dependencies on outer layers or frameworks—all technical implementations depend inward on the domain.
+> **Rule:** `ddd-domain` must not depend on outer layers or frameworks. The module direction is correct today, but the domain still depends on JPA and Spring: see [the analysis and fix](./docs/01-software-design/domain-dependency-problem.md).
 
 ---
 
 ## Tech Stack
 * **Language:** Java 21
-* **Framework:** Spring Boot 3.4.5, Spring AOP
+* **Framework:** Spring Boot 3.3.5, Spring AOP
 * **Fault Tolerance:** Resilience4j (`RateLimiter`, `CircuitBreaker`)
 * **Build Tool:** Apache Maven (Multi-Module)
 
@@ -61,4 +61,6 @@ mvn -pl ddd-start spring-boot:run
 ---
 
 ## Learning Notes & Architecture Docs
-* [High Traffic Protection: Resilience4j RateLimiter](./docs/01-high-traffic-resilience4j.md)
+* [High Traffic Protection: Resilience4j RateLimiter](./docs/02-system-design/resilience4j-high-traffic-ratelimiter-config.md)
+* [Architecture](./docs/01-software-design/ARCHITECTURE.md)
+* [Domain dependency problem](./docs/01-software-design/domain-dependency-problem.md)
