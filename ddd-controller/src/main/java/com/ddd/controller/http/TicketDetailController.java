@@ -44,6 +44,22 @@ public class TicketDetailController {
     }
 
     /**
+     * Get ticket detail directly from DB
+     *
+     * @param ticketId
+     * @param detailId
+     *
+     * @return ResultUtil
+     */
+    @GetMapping("/no-cache/{ticketId}/detail/{detailId}")
+    public ResultMessage<TicketDetailDTO> getTicketDetailNoCache (
+            @PathVariable("ticketId") Long ticketId,
+            @PathVariable("detailId") Long detailId
+    ) {
+        return ResultUtil.data(ticketDetailAppService.getTicketDetailByIdNoCache(detailId));
+    }
+
+    /**
      * Get ticket detail using Redis L2 Cache
      *
      * @param ticketId
@@ -60,18 +76,18 @@ public class TicketDetailController {
     }
 
     /**
-     * Get ticket detail directly from DB
+     * Get ticket detail: lock using Redisson Distributed Lock on Redis L2 Cache then get ticket detail
      *
      * @param ticketId
      * @param detailId
      *
      * @return ResultUtil
      */
-    @GetMapping("/no-cache/{ticketId}/detail/{detailId}")
-    public ResultMessage<TicketDetailDTO> getTicketDetailLoCache (
+    @GetMapping("/distributed-lock-l2-cache/{ticketId}/detail/{detailId}")
+    public ResultMessage<TicketDetailDTO> getTicketDetailByIdL2CacheWithDistributedLock (
             @PathVariable("ticketId") Long ticketId,
             @PathVariable("detailId") Long detailId
     ) {
-        return ResultUtil.data(ticketDetailAppService.getTicketDetailByIdNoCache(detailId));
+        return ResultUtil.data(ticketDetailAppService.getTicketDetailByIdL2CacheWithDistributedLock(detailId));
     }
 }
