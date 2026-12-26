@@ -6,44 +6,72 @@ import com.ddd.domain.service.TicketDetailDomainService;
 import com.ddd.infrastructure.cache.redis.RedisInfrasService;
 import com.ddd.infrastructure.distributed.redisson.RedisDistributedLocker;
 import com.ddd.infrastructure.distributed.redisson.RedisDistributedService;
-import lombok.extern.slf4j.Slf4j;
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Reads ticket detail through up to three levels:
+ * L1 (Guava, memory of this instance) -> L2 (Redis, shared by all instances) -> MySQL.
+ *
+ * <p>There is one method per endpoint, so that load tests can compare the strategies:
+ * <ul>
+ *   <li>plain cache-aside: Redis, then database</li>
+ *   <li>cache-aside with a distributed lock: Redis, lock, database</li>
+ *   <li>local cache in front of the locked flow: Guava, Redis, lock, database</li>
+ * </ul>
+ */
 @Service
-@Slf4j
 public class TicketDetailCacheService {
-    @Autowired
-    private RedisDistributedService redisDistributedService;
-    @Autowired // Khai bao cache
-    private RedisInfrasService redisInfrasService;
-    @Autowired
-    private TicketDetailDomainService ticketDetailDomainService;
-    @Autowired
-    private TicketCacheMetrics metrics;
 
+    @Autowired
+    private RedisDistributedService redisDistributedService; // Redisson distributed locks
+    @Autowired
+    private RedisInfrasService redisInfrasService;           // L2 cache (Redis)
+    @Autowired
+    private TicketDetailDomainService ticketDetailDomainService; // database, through the domain
+    @Autowired
+    private TicketCacheMetrics metrics;                      // counts and timings for load tests
+
+    /**
+     * L1 cache. Each application instance has its own copy.
+     *
+     * <p>Staleness warning: an entry can be up to 10 minutes old, because nothing removes it
+     * when the ticket changes. That includes stockAvailable, so never decide a sale from this
+     * cache. Shorten the expiry if the displayed stock must be fresher.
+     *
+     * <p>Cached objects are shared between request threads: do not modify them.
+     */
+    private final Cache<Long, TicketDetail> ticketDetailLocalCache = CacheBuilder.newBuilder()
+            .initialCapacity(10)          // starting size of the internal table, not a limit
+            .maximumSize(1000)            // above this number, entries are evicted
+            .concurrencyLevel(12)         // hint for how many threads write at the same time
+            .expireAfterWrite(10, TimeUnit.MINUTES)
+            .recordStats()                // needed for eviction and hit statistics
+            .build();
+
+    /** Lets the metrics class report the size and statistics of the L1 cache. */
+    @PostConstruct
+    void registerLocalCache() {
+        metrics.registerLocalCache(ticketDetailLocalCache);
+    }
+
+    /** No cache: always reads the database. The baseline for comparison. */
     public TicketDetail getTicketDetail(Long id) {
         return ticketDetailDomainService.getTicketDetailById(id);
     }
 
-    // Methods to paste into your ticket cache service. This is not a complete class.
-    //
-    // Also needed in that class:
-    //   - a TicketCacheMetrics field named "metrics", injected like your other fields
-    //   - imports: java.util.concurrent.TimeUnit, org.springframework.http.HttpStatus,
-    //              org.springframework.web.server.ResponseStatusException
-    // Keep your genEventItemKey, getTicketDetailFromRedis and getTicketDetailFromDb methods.
-
     /**
-     * Plain cache-aside (lazy loading), used by /l2-cache.
+     * Plain cache-aside (lazy loading).
      *
-     * 1. Read Redis. On a hit, return at once.
-     * 2. On a miss, read the database, store the result in Redis and return it.
+     * <p>Read Redis; on a miss, read the database and store the result in Redis.
      *
-     * Known limit (cache stampede): if a popular key is missing, many requests miss at the
-     * same moment and all of them read the database.
+     * <p>Known limit (cache stampede): when a popular key is missing, many requests miss at
+     * the same moment and all of them read the database.
      */
     public TicketDetail getTicketDetailL2Cache(Long ticketId) {
         TicketDetail cached = readCache(TicketCacheMetrics.L2, ticketId);
@@ -56,18 +84,46 @@ public class TicketDetailCacheService {
     }
 
     /**
-     * Cache-aside protected by a Redisson distributed lock, used by /distributed-lock-l2-cache.
-     *
-     * Goal: when a key is missing, only ONE request (across all application instances)
-     * reads the database. The others wait, then read what it stored in Redis.
-     *
-     * A cache hit never touches the lock, so with a warm cache this costs the same as
-     * plain cache-aside.
+     * Cache-aside protected by a distributed lock: on a missing key, one request loads from
+     * the database and the others reuse its result.
      */
     public TicketDetail getTicketDetailByIdL2CacheWithDistributedLock(Long id) {
-        String flow = TicketCacheMetrics.LOCK;
+        return getWithDistributedLock(TicketCacheMetrics.LOCK, id);
+    }
 
-        // Step 1: fast path without a lock
+    /**
+     * L1 (Guava) in front of the locked flow.
+     *
+     * <p>Purpose: answer hot tickets from memory, which saves a network round trip and
+     * reduces the load on Redis.
+     *
+     * <p>When an L1 entry expires, several requests may reach Redis at the same moment.
+     * That is acceptable here, because Redis still holds the value.
+     */
+    public TicketDetail getTicketDetailByIdL1L2CacheWithDistributedLock(Long id) {
+        TicketDetail local = metrics.l1Get(() -> ticketDetailLocalCache.getIfPresent(id));
+        if (local != null) {
+            metrics.l1Hit();
+            return local;
+        }
+        metrics.l1Miss();
+
+        TicketDetail detail = getWithDistributedLock(TicketCacheMetrics.L1, id);
+        if (detail != null) {             // Guava does not accept null values
+            ticketDetailLocalCache.put(id, detail);
+        }
+        return detail;
+    }
+
+    /**
+     * Shared by both locked flows.
+     *
+     * @param flow label for the metrics, so each endpoint is counted separately
+     * @param id   ticket detail id
+     * @throws TicketBusyException if the lock was not obtained in time and Redis is still empty
+     */
+    private TicketDetail getWithDistributedLock(String flow, Long id) {
+        // Step 1: fast path. A cache hit never touches the lock.
         TicketDetail cached = readCache(flow, id);
         if (cached != null) {
             metrics.hit(flow);
@@ -78,14 +134,12 @@ public class TicketDetailCacheService {
         // Step 2: one lock per ticket, so different tickets do not block each other
         RedisDistributedLocker locker = redisDistributedService.getDistributedLock("PRO_LOCK_KEY_ITEM" + id);
 
-        // Remembers whether THIS request owns the lock; used in finally
-        boolean locked = false;
+        boolean locked = false; // true only if THIS request owns the lock
         try {
             long start = System.nanoTime();
             try {
-                // Wait at most 1 s for the lock. Once acquired, it expires after 5 s,
-                // so a crashed instance cannot hold it forever.
-                // Note: a database load longer than 5 s would lose the lock before it finishes.
+                // Wait at most 1 s. The lock expires after 5 s, so a crashed instance cannot
+                // hold it forever. A database load longer than 5 s would lose the lock early.
                 locked = locker.tryLock(1, 5, TimeUnit.SECONDS);
             } finally {
                 metrics.lockWait(System.nanoTime() - start);
@@ -98,66 +152,56 @@ public class TicketDetailCacheService {
                 if (cached != null) {
                     return cached;
                 }
-                // FIX: the old code returned null here, so the client got "success" with no
-                // ticket. 503 says honestly that the request failed and may be retried.
-                // Design note: an HTTP exception in this layer is a shortcut. In stricter DDD,
-                // throw your own exception and map it to 503 in the controller layer.
+                // Fail openly instead of returning null. The controller layer maps this to 503.
                 throw new TicketBusyException(id);
             }
             metrics.lockAcquired();
 
-            // Step 3: check again. Another request may have loaded the ticket between
-            // our first read and the moment we got the lock (double-checked locking).
+            // Step 3: check again. Another request may have loaded the ticket between our
+            // first read and the moment we got the lock (double-checked locking).
             cached = readCache(flow, id);
             if (cached != null) {
                 metrics.hitAfterLock();
                 return cached;
             }
 
-            // Step 4: still missing, so this request is the one that loads it
+            // Step 4: still missing, so this request loads it
             return loadAndCache(flow, id);
         } catch (RuntimeException e) {
-            throw e; // keep the original type, so the 503 above is not wrapped
+            throw e; // keep the original type, including TicketBusyException
         } catch (Exception e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt(); // keep the interrupt signal for the caller
             }
             throw new IllegalStateException(e);
         } finally {
-            // FIX: the old code always called unlock(), even without owning the lock.
             if (locked) {
-                locker.unlock();
+                locker.unlock(); // only the owner unlocks
             }
         }
     }
 
     /** Redis GET with timing, so cache time can be compared with database time. */
     private TicketDetail readCache(String flow, Long id) {
-        return metrics.redisGet(flow, () -> getTicketDetailFromRedis(id));
+        return metrics.redisGet(flow,
+                () -> redisInfrasService.getObject(genEventItemKey(id), TicketDetail.class));
     }
 
     /** Database read with timing, followed by storing the result in Redis. */
     private TicketDetail loadAndCache(String flow, Long id) {
-        TicketDetail detail = metrics.dbGet(flow, () -> getTicketDetailFromDb(id));
+        TicketDetail detail = metrics.dbGet(flow,
+                () -> ticketDetailDomainService.getTicketDetailById(id));
         if (detail != null) {
-            // IMPROVEMENT (not done yet): store with an expiry time (TTL), so that old data
-            // cannot stay forever. Add some random seconds, so keys do not expire together.
+            // TODO: store with an expiry time (TTL) plus a few random seconds, so that old
+            // data cannot stay forever and keys do not all expire together.
             redisInfrasService.setObject(genEventItemKey(id), detail);
         }
-        // IMPROVEMENT (not done yet): when detail is null, cache a "not found" marker for a
-        // short time. Otherwise every request for a missing ID reaches the database.
+        // TODO: cache "not found" for a short time. Otherwise every request for a missing
+        // id reaches the database.
         return detail;
     }
 
     private String genEventItemKey(Long itemId) {
         return "PRO_TICKET:ITEM:" + itemId;
-    }
-
-    private TicketDetail getTicketDetailFromRedis(Long id) {
-        return redisInfrasService.getObject(genEventItemKey(id), TicketDetail.class);
-    }
-
-    private TicketDetail getTicketDetailFromDb(Long id) {
-        return ticketDetailDomainService.getTicketDetailById(id);
     }
 }

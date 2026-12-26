@@ -2,15 +2,15 @@
 
 A learning project for **Java 21, Spring Boot 3, Domain-Driven Design (DDD) and high-concurrency, distributed system design**.
 
-- **Current milestone:** `v1.0.0`, Redis L2 cache `[VERIFY 1]`. Cached reads: **10,000 RPS** with no errors (p50 0.62 ms, p99 110 ms `[VERIFY 2]`). 12,000 RPS was unstable.
-- **Rules and build commands for AI agents:** [`AGENTS.md`](../AGENTS.md)
+- **Current milestone:** `v1.2.0`, Guava L1 local cache + Redis L2 cache + Redisson distributed lock + Java 21 Virtual Threads. Measured L1+L2 cached reads: **20,000 RPS** with 100% HTTP 200 success (`p50 0.73 ms`, `p99 102.6–114.6 ms`) and up to **24,560 RPS** (`100%` success, bounded by single-host CPU/2,000-connection cap) — see [v1.2 report](05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md).
+- **Rules and build commands for AI agents:** [`agents/AGENTS.md`](../agents/AGENTS.md)
 
 ## Start here
 
 | You are | Read in this order |
 | --- | --- |
 | New to the project | [Architecture](./01-software-design/ARCHITECTURE.md) → [Request flows](./02-system-design/request-flows.md) → [Roadmap](./00-product/roadmap.md) |
-| An AI coding agent | [`AGENTS.md`](../AGENTS.md) → [Architecture](./01-software-design/ARCHITECTURE.md) → [Business rules](./00-product/business-rules.md) |
+| An AI coding agent | [`agents/AGENTS.md`](../agents/AGENTS.md) → [Architecture](./01-software-design/ARCHITECTURE.md) → [Business rules](./00-product/business-rules.md) |
 | Fixing a problem | [API debugging](./07-runbooks/api-debugging-runbook.md) → [Ticket detail API](./07-runbooks/ticket-detail-api-runbook.md) |
 
 ---
@@ -19,15 +19,16 @@ A learning project for **Java 21, Spring Boot 3, Domain-Driven Design (DDD) and 
 
 ```text
 ddd-online-ticket/
-├── AGENTS.md                  rules and commands for AI agents
+├── agents/
+│   └── AGENTS.md              rules and commands for AI agents
 ├── ddd-start/                 Spring Boot bootstrap, application.yml (port 1122)
 ├── ddd-controller/            HTTP adapters, ResultMessage<T>
-├── ddd-application/           use cases, cache orchestration, DTO mapping
+├── ddd-application/           use cases, L1 Guava + L2 Redis cache orchestration, DTO mapping
 ├── ddd-domain/                core entities and repository interfaces
 ├── ddd-infrastructure/        MySQL, Redis and Redisson adapters
 ├── environment/               Docker Compose stack
 ├── performance-tests/         load test scripts
-    └── results/               raw load test output (large files stay out of Git)
+│   └── reports/               raw load test output (large files stay out of Git)
 └── docs/
     ├── README.md              this map
     ├── 00-product/                 WHAT we build and how good it must be
@@ -67,9 +68,9 @@ ddd-online-ticket/
 | Question | If yes |
 | --- | --- |
 | Can it be generated from code (API schema, table definitions, class list)? | Generate it; document only intent and rules |
-| Is it a command or rule an agent applies on every change? | Put it in `AGENTS.md` |
+| Is it a command or rule an agent applies on every change? | Put it in `agents/AGENTS.md` |
 | Does another document already cover it? | Link to it |
-| Is it a scratch note or raw test output? | Keep it out of `docs/` (raw test output goes in `performance-tests/results/`) |
+| Is it a scratch note or raw test output? | Keep it out of `docs/` (raw test output goes in `performance-tests/reports/`) |
 | Would a developer or agent make a wrong decision without it? | Write it, using step 2 |
 
 ### Step 2: which folder? The first "yes" wins.
@@ -109,11 +110,12 @@ This table is about the **software**. The index below is about the **documents**
 
 | Feature | Status | Evidence |
 | --- | --- | --- |
-| Resilience4j circuit breaker and rate limiter | Configured, not used by any endpoint |     |
-| Direct MySQL read | Implemented | Load tested |
-| Redis cached read | Implemented | Load tested |
-| L1 local cache (Guava) | Planned |     |
-| Redisson distributed lock | Implemented | Load tested |
+| Resilience4j circuit breaker and rate limiter | Configured, not used by ticket endpoints | `WelcomeController` uses `@RateLimiter`/`@CircuitBreaker`; `TicketDetailController` has none |
+| Direct MySQL read | Implemented | Load tested (`/ticket/no-cache/...`) |
+| Redis cached read (L2) | Implemented | Load tested (`/ticket/l2-cache/...`) |
+| Redisson distributed lock | Implemented | Load tested (`/ticket/distributed-lock-l2-cache/...`) |
+| L1 local cache (Guava) + Java 21 Virtual Threads | Implemented | Load tested up to 24.5k RPS ([v1.2 report](05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md)) |
+| Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | Single-instance 10-minute write TTL only |
 | Safe ordering (no overselling) | Planned |     |
 | Several app instances | Planned |     |
 
@@ -147,7 +149,7 @@ This table is about the **software**. The index below is about the **documents**
 | --- | --- | --- |
 | [Caching and concurrency](./02-system-design/caching-and-concurrency-design.md) | L1 and L2 strategy, locks, penetration, stampede, avalanche | Exists |
 | [Resilience](./02-system-design/resilience-and-fault-tolerance.md) | Circuit breaker and rate limiter design | Exists |
-| [Cache specification](./02-system-design/cache/cache-specification.md) | Keys, TTL, invalidation, failures | Exists |
+| [Cache specification](./02-system-design/cache/cache-specification.md) | L1 Guava + L2 Redis keys, TTL, lock keys, invalidation, failures | Exists |
 | [Request flows](./02-system-design/request-flows.md) | Cache hit, cache miss, order | Draft |
 
 ### `03-system-decisions`:
@@ -169,10 +171,11 @@ This table is about the **software**. The index below is about the **documents**
 
 | Document | Covers | Document status |
 | --- | --- | --- |
-| [Load testing setup](./05-performance-testing/load-testing-setup.md) | Vegeta 12.13.0, k6, `ulimit -n 65535` | Exists |
-| [Benchmark guide](./05-performance-testing/ticket-detail-benchmark-guide.md) | Step-up tests and percentiles | Exists |
-| [Load generator limits](./05-performance-testing/load-generator-bottleneck-guide.md) | Single-host limits, `LIVE=0` | Exists |
-| [v1.0 report: Redis L2](./05-performance-testing/benchmarks/v1.0-ticket-detail-redis-l2.md) | Cached read vs direct MySQL: cache 10,000 RPS; MySQL passed 2,000 and collapsed at 4,000 | Exists `[VERIFY 6]` |
+| [Load testing setup](./05-performance-testing/load-testing-installation-setup.md) | Vegeta 12.13.0, k6, `ulimit -n 65535` | Exists |
+| [Benchmark guide](./05-performance-testing/ticket-detail-benchmark-guide-gemini.md) | Step-up tests and percentiles | Exists |
+| [Load generator limits](./05-performance-testing/load-generator-vegeta-plot-bottleneck-guide.md) | Single-host limits, `LIVE=0` | Exists |
+| [v1.0 report: Redis L2](./05-performance-testing/benchmarks/v1.1.0-ticket-detail-distributed-lock-cache-tomcat-benchmark.md) | Cached read vs direct MySQL: cache 10,000 RPS; MySQL passed 2,000 and collapsed at 4,000 | Exists `[VERIFY 6]` |
+| [v1.2 report: Guava L1 + Redis L2](./05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md) | Guava L1 + locked Redis L2 + Virtual Threads: 100% success at 15k–24.5k RPS (`0.73ms` p50 at 20k) | Exists |
 
 ### `06-team-guidelines`: how we work
 

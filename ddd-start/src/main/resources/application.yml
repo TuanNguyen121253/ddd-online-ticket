@@ -54,6 +54,9 @@ spring:
       port: 6319 # Port of the Redis server for connection. 6379 is for cluster redis-master
       password: ""  # Password for connecting to the Redis server (default is empty)
       connect-timeout: 30000 # Connection timeout (in milliseconds)
+  threads:
+    virtual:
+      enabled: true
 
 resilience4j.ratelimiter:
   instances:
