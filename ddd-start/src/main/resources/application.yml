@@ -2,7 +2,12 @@ server:
   port: 1122
   tomcat:
     threads:
-      max: 10
+#      max: 10
+      max: 200
+    mbeanregistry:
+      enabled: true         # exposes Tomcat thread metrics
+#    max-connections: 8192   # How many connections Tomcat holds open. Default 8192
+#    accept-count: 100	    # How many connections wait when that limit is full. Default, 100
 
 spring:
   application:
