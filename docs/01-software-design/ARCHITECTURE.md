@@ -11,10 +11,11 @@ Related: [object layers](./object-layer-architecture.md) · [API contract](./api
 | Ticket detail read from MySQL | Exists | `ddd-controller: http/TicketDetailController` |
 | Redis L2 cache (cache-aside) | Exists | `ddd-application: service/cache/TicketDetailCacheService` |
 | Redisson lock on a cache miss | Exists | same class |
-| Cache and lock metrics | Exists | `ddd-application: service/cache/TicketCacheMetrics` |
+| L1 local cache (**Guava**) in front of locked L2 flow | Exists | `ddd-application: service/cache/TicketDetailCacheService` (`ticketDetailLocalCache`) |
+| Cache and lock metrics (L1 + L2 + lock) | Exists | `ddd-application: service/cache/TicketCacheMetrics` |
 | Resilience4j | Configured, **protects no endpoint** | Instances in `ddd-start/src/main/resources/application.yml`; no `@RateLimiter` or `@CircuitBreaker` in the code |
-| L1 local cache (**Guava**) | Planned | [Roadmap](../00-product/roadmap.md); no Guava dependency declared in any `pom.xml` |
-| Cache expiry (TTL) and "not found" caching | Planned | "not done yet" comments in `TicketDetailCacheService` |
+| Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | [Roadmap](../00-product/roadmap.md); L1 entries currently expire only by 10-minute write TTL |
+| Cache expiry (TTL) and "not found" caching in L2 | Planned | "TODO" comments in `TicketDetailCacheService` (`loadAndCache`) |
 | Booking, orders, payment | Planned | Tables only, see [data model](./data-model.md) |
 | Messaging (Kafka or RabbitMQ) | Planned | [Roadmap](../00-product/roadmap.md); no dependency in any `pom.xml` |
 | Automated tests | None | No `src/test` in any module |
@@ -32,7 +33,7 @@ ddd-start ──► ddd-controller ──► ddd-application ──► ddd-infra
 | --- | --- | --- |
 | `ddd-start` | `ddd-controller`, `micrometer-registry-prometheus` | `ddd-start/pom.xml` |
 | `ddd-controller` | `ddd-application` | `ddd-controller/pom.xml` |
-| `ddd-application` | `ddd-domain`, `ddd-infrastructure` | `ddd-application/pom.xml` |
+| `ddd-application` | `ddd-domain`, `ddd-infrastructure`, `com.google.guava:guava` | `ddd-application/pom.xml` |
 | `ddd-infrastructure` | `ddd-domain`, MySQL driver, Spring Data Redis, Redisson 3.17.1, fastjson | `ddd-infrastructure/pom.xml` |
 | `ddd-domain` | `spring-boot-starter-data-jpa` | `ddd-domain/pom.xml` |
 
@@ -47,7 +48,7 @@ fastjson is declared, but only commented-out code refers to it (`ddd-infrastruct
 
 ## 3. Request flows
 
-All three endpoints are in `ddd-controller: http/TicketDetailController`. They look up `detailId`; **`ticketId` is accepted but ignored**.
+All four endpoints are in `ddd-controller: http/TicketDetailController`. They look up `detailId`; **`ticketId` is accepted but ignored**.
 
 Shared path: `TicketDetailController` → `TicketDetailAppServiceImpl` → `TicketDetailCacheService` → (flow below) → `TicketDetailMapper.toDTO` → `ResultUtil.data`.
 
@@ -79,7 +80,22 @@ tryLock("PRO_LOCK_KEY_ITEM{id}", wait 1 s, lease 5 s)
 
 The lock is released in `finally`, only by the request that owns it. A database load longer than 5 s would outlive the lock.
 
-Source for 3.1 to 3.3: `ddd-application: service/cache/TicketDetailCacheService`. The 503 comes from `ddd-controller: exception/TicketExceptionHandler`.
+### 3.4 `/ticket/l1-l2-cache/{ticketId}/detail/{detailId}`
+
+```text
+read Guava L1 (in-memory) ── hit ──► return (no Redis or lock used)
+   │ miss
+   ▼
+Flow 3.3 (Redis L2 ──► Redisson tryLock ──► MySQL)
+   │ non-null result
+   ▼
+put into Guava L1 (max 1,000 entries, 10 min write TTL, concurrencyLevel 12) ──► return
+```
+
+- **Staleness trade-off:** Each JVM instance holds its own Guava L1 copy for up to 10 minutes with no cross-instance invalidation yet. Cached `TicketDetail` instances are shared across threads and must not be mutated; never make stock-deduction decisions from this cache.
+- **L1 expiry stampede:** When an L1 entry expires after 10 minutes, concurrent requests fall back to Redis L2 (not MySQL), so Redis absorbs the burst without lock contention.
+
+Source for 3.1 to 3.4: `ddd-application: service/cache/TicketDetailCacheService`. The 503 comes from `ddd-controller: exception/TicketExceptionHandler`.
 
 ## 4. What is in each module
 
@@ -97,7 +113,7 @@ Lettuce uses one shared connection. There is no pool: that needs `commons-pool2`
 
 | Item | Role |
 | --- | --- |
-| `http/TicketDetailController` | Ticket endpoints and a ping. No parameter validation |
+| `http/TicketDetailController` | Ticket endpoints (no-cache, L2, locked L2, L1+locked L2) and a ping. No parameter validation |
 | `exception/TicketExceptionHandler` | Maps `TicketBusyException` to HTTP 503 |
 | `model/vo/ResultMessage` | Response envelope |
 | `model/enums/ResultCode`, `ResultUtil` | Codes and envelope builders. `ResultUtil` is a helper class, not an enum |
@@ -107,8 +123,8 @@ Lettuce uses one shared connection. There is no pool: that needs `commons-pool2`
 | Item | Role |
 | --- | --- |
 | `service/ticket/TicketDetailAppService` and `impl/` | One method per read flow |
-| `service/cache/TicketDetailCacheService` | Cache and lock orchestration |
-| `service/cache/TicketCacheMetrics` | Micrometer counters and timers; prints `[Cache]` lines |
+| `service/cache/TicketDetailCacheService` | Multi-level cache (Guava L1 + Redis L2) and Redisson lock orchestration |
+| `service/cache/TicketCacheMetrics` | Micrometer counters/timers and Guava `CacheStats` registration; prints `[Cache]` lines |
 | `exception/TicketBusyException` | Lock not acquired and cache still empty. Contains no HTTP detail |
 | `mapper/TicketDetailMapper`, `model/TicketDetailDTO` | Entity to DTO |
 
@@ -147,7 +163,7 @@ Intended convention: `@Service` for business and use-case classes, `@Component` 
 | --- | --- | --- | --- |
 | 1 | Domain depends on JPA and Hibernate | `ddd-domain/pom.xml`, `TicketDetail` | Open: [analysis and fix](./domain-dependency-problem.md) |
 | 2 | Domain depends on Spring, and inherits the web stack | `TicketDetailDomainServiceImpl`, root `pom.xml` | Open: same document |
-| 3 | The domain entity is also the Redis payload, so renaming a field changes the cache format | `TicketDetailCacheService` | Open |
+| 3 | The domain entity is also the Redis and Guava L1 payload, so renaming a field changes the cache format and shared objects must not be mutated | `TicketDetailCacheService` | Open |
 | 4 | Application depends on infrastructure | `TicketDetailCacheService` | Accepted simplification |
 
 ## 7. Why the repository is split across two modules
