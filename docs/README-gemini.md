@@ -105,8 +105,9 @@ Review these questions before tagging any release milestone (`git tag -a`). Ever
 ### `01-software-design` — Code Structure & DDD Layer Rules
 * **[Architecture (`ARCHITECTURE.md`)](./01-software-design/ARCHITECTURE.md)** *(implemented)* — 5-module DDD dependency graph (`ddd-start` ➔ `ddd-domain`) and Spring stereotype conventions (`@Service` vs. `@Component`).
 * **[Object layers (`object-layer-architecture.md`)](./01-software-design/object-layer-architecture.md)** *(implemented)* — Separation rules for `VO`, `DTO`, `Command`, `Query`, and `Entity` objects.
-* **Data model** *(planned)* — Core MySQL relational schema and entity relationships.
-* **API contract** *(planned)* — REST endpoint specifications and `ResultMessage<T>` error codes.
+* **[Data model (`data-model.md`)](./01-software-design/data-model.md)** *(implemented)* — Core MySQL relational schema and entity relationships.
+* **[API contract (`api-contract.md`)](./01-software-design/api-contract.md)** *(implemented)* — REST endpoint specifications and `ResultMessage<T>` error codes.
+* **[Domain dependency problem (`domain-dependency-problem.md`)](./01-software-design/domain-dependency-problem.md)** *(implemented)* — Why `ddd-domain` depends on JPA and Spring, and the proposed fix.
 
 ### `02-system-design` — Distributed Systems, Caching & Resilience
 * **[Caching and concurrency (`caching-and-concurrency-design.md`)](./02-system-design/caching-and-concurrency-design.md)** *(implemented)* — Multi-level cache architecture (L1/L2), Redisson distributed locks, and defenses against Cache Penetration, Stampede, and Avalanche.

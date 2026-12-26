@@ -9,7 +9,7 @@
 ## 0. Anti-Assumption & Clarification Protocol (MANDATORY)
 
 1. **Never Assume Missing Context:** If a requirement, business rule, schema column, API contract, error code, or configuration value is not explicitly defined in the prompt or existing repository files, **STOP and ask the user** before writing code.
-2. **Respect `planned` vs. `implemented` Boundaries:** Refer to `docs/README.md` (Section 5) before building features. Items marked **`planned`** (e.g., L1 Caffeine/Guava cache, Redis Pub/Sub invalidation, Redisson Bloom Filter, Business rules, Data model, API contract) must not be implemented unless explicitly requested by the user.
+2. **Respect `planned` vs. `implemented` Boundaries:** Refer to `docs/README.md` (Section 5) before building features. Items marked **`planned`** (e.g., L1 Guava cache, Redis Pub/Sub invalidation, Redisson Bloom Filter, Business rules, Data model, API contract) must not be implemented unless explicitly requested by the user.
 3. **Verify Before Modifying:** Do not guess file paths, class signatures, or YAML keys. Inspect the target file first or ask the user if the file does not exist.
 4. **Flag Configuration Discrepancies:** If `application.yml` conflicts with documentation, ask the user which value is authoritative before tuning performance or infrastructure settings.
 
@@ -55,13 +55,13 @@ ddd-start ──► ddd-controller ──► ddd-application ──► ddd-infra
 * **`ddd-start`**: Bootstrap entry point (`com.ddd.StartApplication`) and `application.yml`. Must **only** declare a direct dependency on `ddd-controller` (relying on transitive wiring for the remaining modules). Contains zero business logic.
 * **`ddd-controller`**: HTTP/REST adapters (`@RestController` in `http`), View Objects (`ResultMessage<T>` in `model.vo`), and response helpers (`ResultCode`, `ResultUtil` in `model.enums`). Depends only on `ddd-application`. Never leak Domain Entities (`TicketDetail`) directly in HTTP responses.
 * **`ddd-application`**: Use-case orchestration (`*AppService`, `*AppServiceImpl`), L2 cache orchestration (`TicketDetailCacheService`), DTOs (`TicketDetailDTO`), and Entity-to-DTO mappers (`TicketDetailMapper`). Must remain **protocol-agnostic** (no `jakarta.servlet`, HTTP status codes, or `ResultMessage<T>` imports).
-* **`ddd-domain`**: Pure core entities (`TicketDetail`), repository interfaces (`TicketDetailRepository`), and domain services (`*DomainService`, `*DomainServiceImpl`). **MUST have ZERO outgoing dependencies** on Spring Web, JPA/Hibernate, Redis, Redisson, or `ddd-infrastructure`.
+* **`ddd-domain`**: Pure core entities (`TicketDetail`), repository interfaces (`TicketDetailRepository`), and domain services (`*DomainService`, `*DomainServiceImpl`). **MUST have ZERO outgoing dependencies** on Spring Web, JPA/Hibernate, Redis, Redisson, or `ddd-infrastructure`. *Current code breaks this rule (JPA starter, `@Service`, inherited web stack); do not add more. See `docs/01-software-design/domain-dependency-problem.md`.*
 * **`ddd-infrastructure`**: Implements `ddd-domain` repository contracts (`TicketDetailRepositoryImpl` delegating to `TicketDetailJPAMapper`) and wraps Redis/Redisson (`RedisConfig`, `RedissonConfig`, `RedisInfrasServiceImpl`, `RedisDistributedLockerImpl`).
 
 ### Spring Stereotype & Serialization Conventions
 * **`@Service`**: Use **strictly** in `ddd-domain` and `ddd-application` for classes holding business logic or use-case/cache orchestration.
-* **`@Component`**: Use in `ddd-infrastructure` for technical adapters (`RedisInfrasServiceImpl`, `RedisDistributedLockerImpl`).
-* **`@Repository`**: Use in `ddd-infrastructure` for persistence implementations (`TicketDetailRepositoryImpl`).
+* **`@Component`**: Use in `ddd-infrastructure` for technical adapters (`RedisInfrasServiceImpl`). *`RedisDistributedLockerImpl` still uses `@Service`.*
+* **`@Repository`**: Use in `ddd-infrastructure` for persistence implementations. *`TicketDetailRepositoryImpl` still uses `@Service`.*
 * **Redis Serialization**: Always use `StringRedisSerializer` for keys and `Jackson2JsonRedisSerializer` (configured with `JavaTimeModule`) for values. Never fall back to default JDK serialization.
 * **Cache Key Format**: Follow `PRO_TICKET:ITEM:{id}` for ticket detail L2 cache keys.
 

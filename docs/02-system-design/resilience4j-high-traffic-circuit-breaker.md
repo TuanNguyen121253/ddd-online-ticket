@@ -1,5 +1,7 @@
 # Fault Tolerance: Resilience4j CircuitBreaker (`checkRandom`)
 
+> **Status (2026-12-26):** a learning experiment. The demo endpoints (`WelcomeController`) were removed, so **no endpoint uses this circuit breaker now**. The configuration is still in `application.yml`; the results below were recorded before the removal.
+
 ## Overview
 To satisfy our **High Traffic** and **High Concurrency** non-functional requirements, the `checkRandom` CircuitBreaker protects the system from cascading failures when a downstream call repeatedly fails. Instead of letting threads hang or retry endlessly under heavy load, it trips open and fails fast until the service recovers.
 

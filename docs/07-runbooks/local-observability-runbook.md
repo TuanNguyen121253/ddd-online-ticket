@@ -57,7 +57,7 @@ grep "\[Config-" app.log
 * `[Config-Jackson] indentOutput=...` *(Note: set `spring.jackson.serialization.indent-output: false` before 20k+ RPS benchmarks)*
 * `[Config-Hikari] maxPoolSize=100, minIdle=20, connectionTimeoutMs=3000, leakDetectionMs=5000`
 * `[Config-JPA] showSql=...` *(Note: set `spring.jpa.show-sql: false` before high-RPS load tests to avoid log I/O bottlenecks)*
-* `[Config-Redis] 127.0.0.1:6319, factory=LettuceConnectionFactory, lettucePool(maxActive=10, maxIdle=5, minIdle=5), ...`
+* `[Config-Redis] 127.0.0.1:6319, factory=LettuceConnectionFactory, commandTimeout=null`
 * `[Config-Redisson] connectionPool=64, minIdle=24, subscriptionPool=50, nettyThreads=...`
 * `[Config-JVM] java=21..., cpus=..., maxHeapMb=..., maxOpenFiles=...` *(Verify `maxOpenFiles` is `65535` or higher for high-RPS tests)*
 
@@ -100,7 +100,7 @@ tail -f app.log | grep -E "\[(Live|Alert)\]"
 | `hikari(peakActive=100 peakWaiting>0 timeouts>0)` + `[Alert] ... waited for a MySQL connection` | **MySQL / HikariCP exhaustion.** Cache misses or penetration are overwhelming MySQL. | Verify Redis L2 hit rate, add short-TTL null markers for missing IDs, or inspect slow SQL queries. |
 | `jvm(systemCpu=~100%)` while `jvm(cpu)` is lower | **Single-host load generator saturation.** Vegeta + Docker + JVM are competing for CPU on the same machine. | Ensure `LIVE=0` is set in `claude-vegeta-load-test.sh` for `RATES >= 9000` (`LIVE=1` with `jplot` spikes CPU > 200%). |
 | `jvm(gc>0 gcMs>50)` | **Stop-the-world Garbage Collection pauses** stalling incoming requests during high allocation bursts. | Set `spring.jackson.serialization.indent-output: false` and `spring.jpa.show-sql: false`, or tune JVM GC flags. |
-| `r4j(rateRejected>0)` or `breakerRejected>0` | **Intentional Resilience4j shedding** (`429 Too Many Requests` or `OPEN` circuit breaker). | Expected on throttled endpoints (`WelcomeController`); verify `TicketDetailController` is not using low-limit test configs (`backendA`/`backendB`) during capacity tests. |
+| `r4j(rateRejected>0)` or `breakerRejected>0` | **Intentional Resilience4j shedding** (`429 Too Many Requests` or `OPEN` circuit breaker). | Not expected today: no endpoint uses a rate limiter or circuit breaker. If it appears, check for a newly added `@RateLimiter` or `@CircuitBreaker`. |
 
 ---
 

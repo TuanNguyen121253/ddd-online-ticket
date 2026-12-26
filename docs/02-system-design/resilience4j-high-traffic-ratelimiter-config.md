@@ -1,4 +1,7 @@
 # High Traffic Illustration: Resilience4j RateLimiter
+
+> **Status (2026-12-26):** a learning experiment. The demo endpoints (`WelcomeController`) were removed, so **no endpoint uses this rate limiter now**. The configuration is still in `application.yml`; the results below were recorded before the removal.
+
 ## Tooling Note: Viewing `.md` Files in IntelliJ IDEA
 If `.md` files open as plain text without the Markdown preview pane:
 1. Open **Settings -> Editor -> File Types -> Markdown**.

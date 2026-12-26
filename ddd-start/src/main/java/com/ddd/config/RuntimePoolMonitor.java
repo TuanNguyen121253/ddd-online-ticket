@@ -129,15 +129,12 @@ public class RuntimePoolMonitor implements ApplicationRunner {
 
     // TOOLS: Lettuce (cache reads and writes) and Redisson (distributed lock).
     private void logRedisConfig() {
-        // WARNING: getPool() can return null if spring.data.redis.lettuce.pool is not configured,
-        // and pool settings are silently ignored unless org.apache.commons:commons-pool2 is on the classpath.
-        var pool = redisProperties.getLettuce().getPool();
-        log.info("[Config-Redis] {}:{}, factory={}, lettucePool(maxActive={}, maxIdle={}, minIdle={}), commandTimeout={}",
+        // No Lettuce pool: it needs org.apache.commons:commons-pool2, which this project does not declare.
+        log.info("[Config-Redis] {}:{}, factory={}, commandTimeout={}",
                 redisProperties.getHost(), redisProperties.getPort(),
-                redisConnectionFactory.getClass().getSimpleName(),
-                pool.getMaxActive(), pool.getMaxIdle(), pool.getMinIdle(), redisProperties.getTimeout());
+                redisConnectionFactory.getClass().getSimpleName(), redisProperties.getTimeout());
         if (redisConnectionFactory instanceof LettuceConnectionFactory lettuce) {
-            // true: ordinary commands share one connection and hardly use the pool
+            // true: ordinary commands share one connection
             log.info("[Config-Redis] shareNativeConnection={}", lettuce.getShareNativeConnection());
         }
         // WARNING: In Redisson 3.17.1, calling useSingleServer() on an already-initialized Config

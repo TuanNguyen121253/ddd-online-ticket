@@ -6,7 +6,7 @@
 
 ## 1. How to Trace a Failing API Request (Top-Down)
 
-When an endpoint (e.g., `GET http://localhost:1122/ticket/1/detail/1`) fails or returns unexpected data, debug it layer by layer in the exact order the request travels:
+When an endpoint (e.g., `GET http://localhost:1122/ticket/l2-cache/1/detail/1`) fails or returns unexpected data, debug it layer by layer in the exact order the request travels:
 
 ```text
 1. [HTTP / Controller]  ──► Did the request reach TicketDetailController? (Check URL, HTTP status, ResultMessage)
@@ -47,8 +47,8 @@ If an endpoint returns `200 OK` with `"result": null`, check that the table name
 # List all tables in your database (check for duplicate snake_case vs plural tables)
 docker exec -it <mysql-container-name> mysql -u root -p -e "USE <your_db_name>; SHOW TABLES;"
 
-# Verify rows inside ticket_detail
-docker exec -it <mysql-container-name> mysql -u root -p -e "USE <your_db_name>; SELECT * FROM ticket_detail;"
+# Verify rows inside ticket_item
+docker exec -it <mysql-container-name> mysql -u root -p -e "USE <your_db_name>; SELECT * FROM ticket_item;"
 ```
 > **Tip:** Enable `spring.jpa.show-sql: true` in `../../ddd-start/src/main/resources/application.yml` during local debugging to see the exact SQL Hibernate executes.
 
@@ -63,4 +63,4 @@ docker exec -it <mysql-container-name> mysql -u root -p -e "USE <your_db_name>; 
 | **Redisson Init** | `Injection of resource dependencies failed` for `RedissonClient` | Missing `RedissonClient` `@Bean` or wrong Redis host/port/password. | Register `RedissonClient` in `RedissonConfig.java` (`ddd-infrastructure`) matching `127.0.0.1:6319` in `application.yml`. |
 | **Redis Write** | `SerializationException: Cannot serialize` on `redisTemplate.set()` | Default `RedisTemplate` uses JDK binary serialization, failing on entities without `Serializable`. | Configure `StringRedisSerializer` (keys) and `Jackson2JsonRedisSerializer` with `JavaTimeModule` (values) in `RedisConfig.java`. |
 | **Redis Read** | `InvalidDefinitionException: java.time.LocalDateTime not supported` on 2nd request | `Jackson2JsonRedisSerializer` deserializes JSON into a `LinkedHashMap`, and a plain `new ObjectMapper()` cannot convert `LocalDateTime`. | Reuse a `static final ObjectMapper` registered with `JavaTimeModule` inside `RedisInfrasServiceImpl.getObject()`. |
-| **Empty Response** | API returns `"result": null` even with data in SQL script | Row ID doesn't exist, or MySQL skipped updated `database_init.sql` because `../../environment/data/db_data` already existed. | Verify rows via `SELECT * FROM ticket_detail;`. Reset volume or run `INSERT` manually if `database_init.sql` changed after first startup. |
+| **Empty Response** | API returns `"result": null` even with data in SQL script | Row ID doesn't exist, or MySQL skipped updated `ticket_init.sql` because `../../environment/data/db_data` already existed. | Verify rows via `SELECT * FROM ticket_item;`. Reset volume or run `INSERT` manually if `ticket_init.sql` changed after first startup. |

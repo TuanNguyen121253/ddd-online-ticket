@@ -28,7 +28,7 @@ Relational databases like **MySQL 8.0** guarantee ACID durability via disk I/O, 
 ┌──────────────────────────────────────────────────────────────────────────────────────┐
 │                   ddd-application (TicketDetailCacheService)                         │
 │                                                                                      │
-│  [Tier 1: Planned L1 Local Cache] ──► Caffeine / Guava (Sub-millisecond JVM RAM)     │
+│  [Tier 1: Planned L1 Local Cache] ──► Guava (Sub-millisecond JVM RAM)                │
 │                 │ (L1 Miss)                                                          │
 │                 ▼                                                                    │
 │  [Tier 2: Active L2 Distributed Cache] ──► Redis 8.12.1 (Shared across all nodes)    │
@@ -78,7 +78,7 @@ Relational databases like **MySQL 8.0** guarantee ACID durability via disk I/O, 
 
 ## 4. Roadmap for Next Architectural Iterations
 
-1. **Multi-Level Caching (`L1 Caffeine/Guava + L2 Redis`):**
+1. **Multi-Level Caching (`L1 Guava + L2 Redis`):**
    * Add an in-process **L1 Cache** (`maximumSize = 10,000`, `expireAfterWrite = 10s`) inside `TicketDetailCacheService` to eliminate Redis network hops and JSON deserialization on ultra-hot keys (`15,000+ RPS`).
 2. **Distributed Cache Invalidation (Redis Pub/Sub):**
    * When an admin updates a `TicketDetail`, update MySQL, delete the Redis L2 key, and publish an invalidation event via **Redis Pub/Sub** so all Spring Boot nodes evict stale L1 in-memory entries immediately.
