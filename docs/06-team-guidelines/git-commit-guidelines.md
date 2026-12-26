@@ -52,7 +52,7 @@ Use these core types for Java application code (`ddd-domain`, `ddd-application`,
 
 ## 3. Infrastructure, DevOps & SRE Conventions: `chore(infra)` vs. `ops`
 
-In real-world projects, infrastructure, containerization (`environment/docker.yml`), and observability stacks (Prometheus, Grafana, Kibana, MySQL Exporter) follow two accepted conventions. Choose consistently based on team tooling:
+In real-world projects, infrastructure, containerization (`../../environment/docker-compose-dev.yml`), and observability stacks (Prometheus, Grafana, Kibana, MySQL Exporter) follow two accepted conventions. Choose consistently based on team tooling:
 
 ### Comparison: Traditional `chore(infra)` vs. Modern DevOps/SRE `ops`
 
@@ -65,11 +65,11 @@ In real-world projects, infrastructure, containerization (`environment/docker.ym
 ### When to Use Each in This Project
 
 * **Use `chore(infra):` (or `chore(env):`) when:**
-  * Setting up local developer environment files (`environment/docker.yml`, `../../.gitignore`, local database init scripts).
+  * Setting up local developer environment files (`../../environment/docker-compose-dev.yml`, `../../.gitignore`, local database init scripts).
   * Updating routine repository configs or Spring Boot local properties (`application.yml`).
   * *Example:* `chore(infra): add docker mysql service, init script, and ignore db data`
 * **Use `ops(<scope>):` when:**
-  * Adding or modifying **observability & monitoring stacks** (Prometheus scrape targets, Grafana dashboards, MySQL Exporter, Kibana/ELK).
+  * Adding or modifying **observability & monitoring stacks** (Prometheus scrape targets, Grafana dashboards, MySQL Exporter, Redis Exporter, Kibana/ELK).
   * Changing production runtime infrastructure, clustering/replication (Redis Sentinel/Cluster), resource limits, health checks, or deployment manifests (Kubernetes, Terraform).
   * *Example:* `ops(observability): add Prometheus and Grafana monitoring stack`
 * **Use `ci(<scope>):` when:**
@@ -84,7 +84,7 @@ Always use a clear, lowercase scope matching the affected DDD module or function
 
 * **DDD Modules:** `ddd-start`, `ddd-controller`, `ddd-application`, `ddd-domain`, `ddd-infrastructure`
 * **Functional / Domain Areas:** `ticket`, `order`, `auth`, `cache`, `lock`
-* **Infrastructure & Docs:** `infra`, `observability`, `docker`, `architecture`, `guides`
+* **Infrastructure, Docs & Root:** `infra`, `observability`, `docker`, `architecture`, `guides`, `root`
 
 ---
 
@@ -98,9 +98,13 @@ Always use a clear, lowercase scope matching the affected DDD module or function
 ## 6. AI Agent Prompt / System Instruction Block
 
 > **Instructions for AI Agents (JetBrains AI, GitHub Copilot, Cursor, Claude):**
-> When generating Git commit messages for this repository, strictly adhere to the following rules:
-> 1. Format the header as `<type>(<scope>): <imperative lowercase description>` under 50 characters with no trailing period.
-> 2. Allowed `<type>` values: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `style`, `ci`, `chore`, `ops`.
-> 3. Use `ops(<scope>):` for observability (Prometheus, Grafana, Kibana, exporters), Redis/MySQL clustering, and production runtime operations; use `chore(infra):` for local developer Docker setup and `../../.gitignore` maintenance.
-> 4. Include a blank line followed by concise `- ` bullet points wrapped at 72 characters explaining **why** the change was made.
-> 5. Never mix unrelated concerns (e.g., do not combine `docs` or `chore` changes into a `feat` commit).
+> When generating Git commit messages and proposing changes for this repository, strictly adhere to the following rules:
+> 1. Never assume missing context; ask the user before writing code or configuration when details are unspecified.
+> 2. Format the commit header as `<type>(<scope>): <imperative lowercase description>` under 50 characters with no trailing period.
+> 3. Allowed `<type>` values: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `style`, `ci`, `chore`, `ops`, `revert`.
+> 4. Use `ops(<scope>):` for observability (Prometheus, Grafana, Kibana, exporters), Redis/MySQL clustering, and production runtime operations; use `chore(infra):` for local developer Docker setup and `../../.gitignore` maintenance.
+> 5. Include a blank line followed by concise `- ` bullet points wrapped at 72 characters explaining **what** changed and **why**.
+> 6. Never mix unrelated concerns (e.g., do not combine `docs` or `chore` changes into a `feat` commit).
+> 7. Always conclude every response containing code, infrastructure, or documentation changes with:
+>    - The exact **Commit Message** to use.
+>    - The **Documentation Impact Checklist** listing which files under `..` (and `docs/README.md` Section 5 if a file's status or existence changes) must be updated according to `docs/README.md`.
