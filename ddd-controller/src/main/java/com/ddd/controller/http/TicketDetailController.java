@@ -90,4 +90,20 @@ public class TicketDetailController {
     ) {
         return ResultUtil.data(ticketDetailAppService.getTicketDetailByIdL2CacheWithDistributedLock(detailId));
     }
+
+    /**
+     * Get ticket detail: L1 (Guava) -> L2 (Redis) -> distributed lock -> database.
+     *
+     * @param ticketId
+     * @param detailId
+     *
+     * @return ResultUtil
+     */
+    @GetMapping("/l1-l2-cache/{ticketId}/detail/{detailId}")
+    public ResultMessage<TicketDetailDTO> getTicketDetailByIdL1L2CacheWithDistributedLock (
+            @PathVariable("ticketId") Long ticketId,
+            @PathVariable("detailId") Long detailId
+    ) {
+        return ResultUtil.data(ticketDetailAppService.getTicketDetailByIdL1L2CacheWithDistributedLock(detailId));
+    }
 }
