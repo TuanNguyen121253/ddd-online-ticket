@@ -13,7 +13,8 @@ Related: [object layers](./object-layer-architecture.md) · [API contract](./api
 | Redisson lock on a cache miss | Exists | same class |
 | L1 local cache (**Guava**) in front of locked L2 flow | Exists | `ddd-application: service/cache/TicketDetailCacheService` (`ticketDetailLocalCache`) |
 | Cache and lock metrics (L1 + L2 + lock) | Exists | `ddd-application: service/cache/TicketCacheMetrics` |
-| Resilience4j | Configured, **protects no endpoint** | Instances in `ddd-start/src/main/resources/application.yml`; no `@RateLimiter` or `@CircuitBreaker` in the code |
+| Java 21 Virtual Threads | Enabled | `spring.threads.virtual.enabled: true` in `ddd-start/src/main/resources/application.yml` |
+| Resilience4j | Configured, **protects no endpoint** | Included in `pom.xml` and configured in `ddd-start/src/main/resources/application.yml`, but not currently used on `TicketDetailController` or any other endpoint |
 | Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | [Roadmap](../00-product/roadmap.md); L1 entries currently expire only by 10-minute write TTL |
 | Cache expiry (TTL) and "not found" caching in L2 | Planned | "TODO" comments in `TicketDetailCacheService` (`loadAndCache`) |
 | Booking, orders, payment | Planned | Tables only, see [data model](./data-model.md) |
@@ -105,7 +106,7 @@ Source for 3.1 to 3.4: `ddd-application: service/cache/TicketDetailCacheService`
 | --- | --- |
 | `com.ddd.StartApplication` | Starts Spring; scans `com.ddd` for beans, repositories and entities; enables scheduling |
 | `com.ddd.config.RuntimePoolMonitor` | Logs the limits in force at startup, then `[Live]` and `[Alert]` lines every second under traffic |
-| `application.yml` | Port 1122, Tomcat max 200 threads, Hikari pool 100, `ddl-auto: none`, Redis `127.0.0.1:6319` |
+| `application.yml` | Port 1122, Java 21 Virtual Threads enabled (`spring.threads.virtual.enabled: true`), Tomcat fallback (`max: 200`, `min-spare: 50`, `accept-count: 2000`, `mbeanregistry.enabled: true`), Hikari pool 100, `ddl-auto: none`, Redis `127.0.0.1:6319` |
 
 Lettuce uses one shared connection. There is no pool: that needs `commons-pool2`, which is not in the dependency tree.
 

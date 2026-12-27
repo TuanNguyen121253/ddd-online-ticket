@@ -16,6 +16,7 @@
 2. **Respect `Implemented` vs. `Suggested / Lecture-Driven` Boundaries:** Do not preemptively implement unrequested features (e.g., Kafka/RabbitMQ, Redis Pub/Sub invalidation, Bloom Filters, or booking/order flows) unless explicitly requested by the user.
 3. **Verify Before Modifying:** Do not guess file paths, class signatures, or YAML keys. Inspect the target file first or ask the user if the file does not exist.
 4. **Flag Configuration Discrepancies:** If `application.yml` conflicts with documentation, ask the user which value is authoritative before tuning performance or infrastructure settings.
+5. **No Unrequested Content or Artifacts (Strict Output Hygiene):** Never insert internal citation markers, metadata tags, extra sections, or unrequested edits into generated code or Markdown files. Only perform the exact changes requested by the user, and **always ask for explicit confirmation** before adding any extra section, rule, or modification not asked for.
 
 ---
 
@@ -69,7 +70,6 @@ ddd-start ──► ddd-controller ──► ddd-application ──► ddd-infra
   * Must **only** declare a direct dependency on `ddd-controller` (plus `micrometer-registry-prometheus`), pulling remaining modules transitively. Contains zero business logic.
 * **`ddd-controller` (HTTP / REST Adapter):**
   * `http/TicketDetailController`: Exposes 4 ticket detail benchmark endpoints + ping (see Section 3.1). Note: `ticketId` is accepted in the route path but currently ignored (queries look up `detailId`).
-  * `resource/WelcomeController`: Sample endpoints using Resilience4j `@RateLimiter` (`backendA`, `backendB`) and `@CircuitBreaker` (`checkRandom`). Ticket endpoints are currently unthrottled.
   * `exception/TicketExceptionHandler`: Annotated with `@RestControllerAdvice`; maps `TicketBusyException` to **HTTP `503 Service Unavailable`** so Vegeta counts lock timeouts as failures.
   * `model/vo/ResultMessage<T>`, `model/enums/ResultCode`, `model/enums/ResultUtil`: Standard JSON response envelope. Never leak Domain Entities (`TicketDetail`) directly in HTTP responses.
 * **`ddd-application` (Use Cases, Multi-Level Cache & Metrics):**
