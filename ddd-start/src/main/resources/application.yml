@@ -2,12 +2,12 @@ server:
   port: 1122
   tomcat:
     threads:
-#      max: 10
       max: 200
+      min-spare: 50
+    accept-count: 2000      # How many connections wait when that limit is full. Default, 100
+#    max-connections: 8192  # How many connections Tomcat holds open. Default 8192
     mbeanregistry:
       enabled: true         # exposes Tomcat thread metrics
-#    max-connections: 8192   # How many connections Tomcat holds open. Default 8192
-#    accept-count: 100	    # How many connections wait when that limit is full. Default, 100
 
 # save log to file app.log
 logging:
@@ -35,7 +35,10 @@ spring:
 
   jpa:
     database: mysql
-    show-sql: true
+    # Do not print SQL to the console. Printing every query costs CPU and I/O
+    # and slows high-RPS tests when requests reach MySQL (cache miss, no-cache).
+    # Set to true only while debugging queries.
+    show-sql: false
     hibernate:
       ddl-auto: none  # Không tự động tạo/ cập nhật bảng thay vì update
   #    properties:
@@ -44,9 +47,11 @@ spring:
   #        use_sql_comments: true
   jackson:
     serialization:
-      # Pretty-print JSON responses with indentation and line breaks for easier debugging.
+      # false: Compact JSON (no extra spaces or line breaks). Smaller responses
+      #   and slightly less CPU on every request, including cache hits.
+      # true: Pretty-print JSON responses with indentation and line breaks for easier debugging.
       # Note: Set to false in production to reduce network payload size and serialization overhead.
-      indent-output: true
+      indent-output: false
   # Redis server connection settings
   data:
     redis:
