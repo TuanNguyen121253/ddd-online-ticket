@@ -223,7 +223,15 @@ services:
     image: elasticsearch:7.17.25
     container_name: pre-event-elasticsearch
     volumes:
-      - ./elk/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
+      - type: bind
+        source: ./elk/elasticsearch.yml
+        target: /usr/share/elasticsearch/config/elasticsearch.yml
+        read_only: true
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
+      - type: volume
+        source: elasticsearch_data
+        target: /usr/share/elasticsearch/data
     ports:
       - "9200:9200"
       - "9300:9300"
@@ -237,8 +245,21 @@ services:
     image: logstash:7.17.25
     container_name: pre-event-logstash
     volumes:
-      - ./elk/logstash.yml:/usr/share/logstash/config/logstash.yml
-      - ./elk/pipeline:/usr/share/logstash/pipeline
+      - type: bind
+        source: ./elk/logstash.yml
+        target: /usr/share/logstash/config/logstash.yml
+        read_only: true
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
+      - type: bind
+        source: ./elk/pipeline
+        target: /usr/share/logstash/pipeline
+        read_only: true
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
+      - type: volume
+        source: logstash_data
+        target: /usr/share/logstash/data
     ports:
       - "5044:5044"
       - "5033:5000/tcp"
@@ -255,7 +276,12 @@ services:
     image: kibana:7.17.25
     container_name: pre-event-kibana
     volumes:
-      - ./elk/kibana.yml:/usr/share/kibana/config/kibana.yml
+      - type: bind
+        source: ./elk/kibana.yml
+        target: /usr/share/kibana/config/kibana.yml
+        read_only: true
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
     ports:
       - "5601:5601"
     networks:
@@ -263,12 +289,14 @@ services:
     depends_on:
       - elasticsearch
 
+
 # -----------------------------------------------------------------------------
 # TOP-LEVEL VOLUMES DECLARATION (Place at the very bottom of docker-compose.yml,
 # aligned at the same indentation level as 'services:' and 'networks:')
 volumes:
   grafana_storage: {}
-
+  elasticsearch_data:
+  logstash_data:
 # -----------------------------------------------------------------------------
 #  # config to use name volume instead of ./environment/data/
 #  prometheus:

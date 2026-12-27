@@ -1,0 +1,10 @@
+# Bind Logstash monitoring API (port 9600) to all interfaces inside the container
+http.host: "0.0.0.0"
+# Target Elasticsearch cluster for internal monitoring (when enabled)
+xpack.monitoring.elasticsearch.hosts: [ "http://elasticsearch:9200" ]
+
+# Disable X-Pack monitoring shipping to save memory (LS_JAVA_OPTS is 256MB)
+xpack.monitoring.enabled: false
+# Placeholder credentials used only if xpack.security.enabled is switched to true in Elasticsearch
+xpack.monitoring.elasticsearch.username: elastic
+xpack.monitoring.elasticsearch.password: elastic
