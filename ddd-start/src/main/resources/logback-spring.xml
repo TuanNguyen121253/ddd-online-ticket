@@ -1,23 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
-    <!-- Load Spring Boot's default Logback conversion rules (colors, exception converters, etc.) -->
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
-    <!-- Custom properties (defined for reference; console + Logstash TCP are active below) -->
-    <property name="APP_NAME" value="MyEventApplication"/>
-    <property name="LOG_PATH" value="${user.home}/${APP_NAME}/logs"/>
-    <property name="LOG_FILE" value="${LOG_PATH}/application.log"/>
+    <!-- Reads logging.file.name from application.yml into LOG_FILE (defaults to app.log) -->
+    <springProperty scope="context" name="LOG_FILE" source="logging.file.name" defaultValue="app.log"/>
+    <include resource="org/springframework/boot/logging/logback/file-appender.xml"/>
 
-    <!-- Async TCP appender that ships structured JSON log lines to Logstash (localhost:5044) -->
     <appender name="LOG_STASH" class="net.logstash.logback.appender.LogstashTcpSocketAppender">
         <destination>localhost:5044</destination>
         <encoder charset="UTF-8" class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
             <providers>
-                <!-- Standard ISO-8601 @timestamp field in UTC used by Kibana time-series filtering -->
                 <timestamp>
                     <timeZone>UTC</timeZone>
                 </timestamp>
-                <!-- Custom lecture JSON schema ("mv_*" fields) indexed into Elasticsearch -->
                 <pattern>
                     <pattern>
                         {
@@ -35,7 +30,6 @@
         </encoder>
     </appender>
 
-    <!-- Pipe-delimited console appender for IntelliJ IDEA Run window -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <charset>utf8</charset>
@@ -43,9 +37,10 @@
         </encoder>
     </appender>
 
-    <!-- Route INFO+ logs simultaneously to Logstash TCP (:5044) and IntelliJ Console -->
+    <!-- To disable app.log later: simply comment out <appender-ref ref="FILE"/> below -->
     <root level="INFO">
         <appender-ref ref="LOG_STASH"/>
         <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="FILE"/>
     </root>
 </configuration>

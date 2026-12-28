@@ -52,3 +52,6 @@ performance-tests/reports/
 
 ## log
 *.log
+# Spring Boot local runtime logs & rotated GZIP archives
+# (Logback's SizeAndTimeBasedRollingPolicy compresses old/10MB+ logs into app.log.YYYY-MM-DD.0.gz)
+app.log.*
