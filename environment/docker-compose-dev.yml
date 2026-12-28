@@ -219,12 +219,84 @@ services:
     networks:
       - pre-event-network
 
+  elasticsearch:
+    image: elasticsearch:7.17.25
+    container_name: pre-event-elasticsearch
+    volumes:
+      - type: bind
+        source: ./elk/elasticsearch.yml
+        target: /usr/share/elasticsearch/config/elasticsearch.yml
+        read_only: true
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
+      - type: volume
+        source: elasticsearch_data
+        target: /usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    environment:
+      ES_JAVA_OPTS: "-Xmx256m -Xms256m"
+      discovery.type: single-node
+    networks:
+      - pre-event-network
+
+  logstash:
+    image: logstash:7.17.25
+    container_name: pre-event-logstash
+    volumes:
+      - type: bind
+        source: ./elk/logstash.yml
+        target: /usr/share/logstash/config/logstash.yml
+        read_only: true
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
+      - type: bind
+        source: ./elk/pipeline
+        target: /usr/share/logstash/pipeline
+        read_only: true
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
+      - type: volume
+        source: logstash_data
+        target: /usr/share/logstash/data
+    ports:
+      - "5044:5044"
+      - "5033:5000/tcp"
+      - "5022:5000/udp"
+      - "9600:9600"
+    environment:
+      LS_JAVA_OPTS: "-Xmx256m -Xms256m"
+    networks:
+      - pre-event-network
+    depends_on:
+      - elasticsearch
+
+  kibana:
+    image: kibana:7.17.25
+    container_name: pre-event-kibana
+    volumes:
+      - type: bind
+        source: ./elk/kibana.yml
+        target: /usr/share/kibana/config/kibana.yml
+        read_only: true
+        bind:
+          create_host_path: false   # fail if missing instead of creating an empty directory
+    ports:
+      - "5601:5601"
+    networks:
+      - pre-event-network
+    depends_on:
+      - elasticsearch
+
+
 # -----------------------------------------------------------------------------
 # TOP-LEVEL VOLUMES DECLARATION (Place at the very bottom of docker-compose.yml,
 # aligned at the same indentation level as 'services:' and 'networks:')
 volumes:
   grafana_storage: {}
-
+  elasticsearch_data:
+  logstash_data:
 # -----------------------------------------------------------------------------
 #  # config to use name volume instead of ./environment/data/
 #  prometheus:

@@ -14,6 +14,7 @@ Related: [object layers](./object-layer-architecture.md) · [API contract](./api
 | L1 local cache (**Guava**) in front of locked L2 flow | Exists | `ddd-application: service/cache/TicketDetailCacheService` (`ticketDetailLocalCache`) |
 | Cache and lock metrics (L1 + L2 + lock) | Exists | `ddd-application: service/cache/TicketCacheMetrics` |
 | Java 21 Virtual Threads | Enabled | `spring.threads.virtual.enabled: true` in `ddd-start/src/main/resources/application.yml` |
+| Centralized logging (ELK Stack + Logback TCP) | Exists | `ddd-start/src/main/resources/logback-spring.xml` (`LOG_STASH` appender to `localhost:5044`) + `environment/docker-compose-dev.yml` |
 | Resilience4j | Configured, **protects no endpoint** | Included in `pom.xml` and configured in `ddd-start/src/main/resources/application.yml`, but not currently used on `TicketDetailController` or any other endpoint |
 | Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | [Roadmap](../00-product/roadmap.md); L1 entries currently expire only by 10-minute write TTL |
 | Cache expiry (TTL) and "not found" caching in L2 | Planned | "TODO" comments in `TicketDetailCacheService` (`loadAndCache`) |
@@ -32,7 +33,7 @@ ddd-start ──► ddd-controller ──► ddd-application ──► ddd-infra
 
 | Module | Declares | Source |
 | --- | --- | --- |
-| `ddd-start` | `ddd-controller`, `micrometer-registry-prometheus` | `ddd-start/pom.xml` |
+| `ddd-start` | `ddd-controller`, `micrometer-registry-prometheus`, `logstash-logback-encoder` | `ddd-start/pom.xml` |
 | `ddd-controller` | `ddd-application` | `ddd-controller/pom.xml` |
 | `ddd-application` | `ddd-domain`, `ddd-infrastructure`, `com.google.guava:guava` | `ddd-application/pom.xml` |
 | `ddd-infrastructure` | `ddd-domain`, MySQL driver, Spring Data Redis, Redisson 3.17.1, fastjson | `ddd-infrastructure/pom.xml` |
@@ -107,6 +108,7 @@ Source for 3.1 to 3.4: `ddd-application: service/cache/TicketDetailCacheService`
 | `com.ddd.StartApplication` | Starts Spring; scans `com.ddd` for beans, repositories and entities; enables scheduling |
 | `com.ddd.config.RuntimePoolMonitor` | Logs the limits in force at startup, then `[Live]` and `[Alert]` lines every second under traffic |
 | `application.yml` | Port 1122, Java 21 Virtual Threads enabled (`spring.threads.virtual.enabled: true`), Tomcat fallback (`max: 200`, `min-spare: 50`, `accept-count: 2000`, `mbeanregistry.enabled: true`), Hikari pool 100, `ddl-auto: none`, Redis `127.0.0.1:6319` |
+| `logback-spring.xml` | Routes `INFO+` logs to `CONSOLE` and async TCP JSON (`LOG_STASH` to `localhost:5044` with `mv_*` schema for Logstash/Elasticsearch) |
 
 Lettuce uses one shared connection. There is no pool: that needs `commons-pool2`, which is not in the dependency tree.
 

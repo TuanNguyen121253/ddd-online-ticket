@@ -1,0 +1,17 @@
+# Bind Elasticsearch HTTP (9200) and transport (9300) interfaces to all network adapters inside the container
+network.host: 0.0.0.0
+
+# Use free self-generated trial license features without requiring paid subscription keys
+xpack.license.self_generated.type: trial
+# Disable built-in username/password & TLS authentication for local development (set true in production)
+xpack.security.enabled: false # true -> is authentication
+# Disable internal X-Pack metric collection to save JVM heap (256MB) and CPU overhead
+xpack.monitoring.collection.enabled: false
+
+# Disable automatic shard read-only lock when host disk usage crosses default 85%/90%/95% thresholds
+# (Essential on developer laptops where local disk usage is often > 85%)
+cluster.routing.allocation.disk.threshold_enabled: false
+# Custom low-disk watermarks (200MB-500MB) so local dev indices stay writable even when free disk space is tight
+cluster.routing.allocation.disk.watermark.flood_stage: 200mb
+cluster.routing.allocation.disk.watermark.low: 500mb
+cluster.routing.allocation.disk.watermark.high: 300mb

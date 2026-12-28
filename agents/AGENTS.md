@@ -8,7 +8,7 @@
 ## 0. Project Identity & Anti-Assumption Protocol (MANDATORY)
 
 ### Project Purpose & Learning Context
-* **Goal:** `ddd-online-ticket` is a hands-on engineering learning project focused on **senior-level Java system design: building high-concurrency, distributed, and high-performance systems** using **Java 21**, **Spring Boot 3.3.5**, **Pragmatic Domain-Driven Design (DDD)**, **MySQL**, **Redis**, **Redisson**, **Guava**, **Resilience4j**, and **Prometheus/Grafana**.
+* **Goal:** `ddd-online-ticket` is a hands-on engineering learning project focused on **senior-level Java system design: building high-concurrency, distributed, and high-performance systems** using **Java 21**, **Spring Boot 3.3.5**, **Pragmatic Domain-Driven Design (DDD)**, **MySQL**, **Redis**, **Redisson**, **Guava**, **Resilience4j**, **Prometheus/Grafana**, and **ELK Stack**.
 * **Development Workflow:** Features and tech stacks are introduced incrementally following a video lecture curriculum and validated empirically via **Vegeta** load tests and runtime telemetry (`RuntimePoolMonitor` + `TicketCacheMetrics`).
 
 ### Mandatory Guardrails
@@ -39,18 +39,22 @@
     * `server.tomcat.accept-count: 2000` *(TCP backlog queue when `max-connections` is full; default `100`)*
     * `server.tomcat.max-connections: 8192` *(default standalone ceiling, currently commented out in `application.yml`)*
     * `server.tomcat.mbeanregistry.enabled: true` *(exposes Tomcat metrics to Spring Boot Actuator & Prometheus)*
-  * **Logging:** File logging (`logging.file.name: app.log`) is toggled on only when needed for debugging/benchmarks and deleted via IntelliJ when finished; do not assume `app.log` is always active.
+  * **Logging (`ddd-start/src/main/resources/logback-spring.xml`):**
+    * Ships `INFO+` logs asynchronously via `LogstashTcpSocketAppender` (`LOG_STASH`) to `localhost:5044` as JSON (`mv_date`, `mv_ip`, `mv_thread`, `mv_traceId`, `mv_level`, `mv_logger`, `mv_message`) and prints pipe-delimited logs to `CONSOLE`.
+    * Local file logging (`logging.file.name: app.log` in `application.yml`) is toggled on only when needed for offline `grep` analysis and deleted via IntelliJ when finished; do not assume `app.log` is always active.
 * **Key Dependencies:**
   * `spring-boot-starter-web`
   * `spring-boot-starter-aop` *(required for Resilience4j annotations to intercept calls via proxies; never remove)*
   * `resilience4j-spring-boot3` (`2.3.0` — `@RateLimiter`, `@CircuitBreaker`)
   * `spring-boot-starter-actuator` + `micrometer-registry-prometheus` *(exposes `/actuator/*`, `/actuator/health`, `/actuator/prometheus`)*
+  * `logstash-logback-encoder` *(declared in `ddd-start/pom.xml` for JSON TCP shipping to Logstash)*
   * `com.google.guava:guava` *(declared in `ddd-application/pom.xml` for in-process L1 `Cache<Long, TicketDetail>`)*
   * `lombok` *(compile-time annotation processor configured in root `pom.xml`)*
 * **Data & Middleware (`environment/docker-compose-dev.yml`):**
   * **MySQL 8.0 (`pre-event-mysql`):** `jdbc:mysql://localhost:3316/vetautet` (`spring.jpa.hibernate.ddl-auto: none` — never change to `update` or `create`)
   * **Redis 8.12.1 (`pre-event-redis`):** `127.0.0.1:6319` (`Spring Data Redis` + `Redisson 3.17.1`)
-  * **Observability:** Prometheus `v3.16.0` (`:9090`), Grafana `13.3.2` (`:3000`), Node Exporter (`:9100`), `mysqld_exporter` (`:9104`), `redis_exporter` (`:9121`)
+  * **Observability (Metrics):** Prometheus `v3.16.0` (`:9090`), Grafana `13.3.2` (`:3000`), Node Exporter (`:9100`), `mysqld_exporter` (`:9104`), `redis_exporter` (`:9121`)
+  * **Centralized Logging (ELK `7.17.25`):** Elasticsearch `pre-event-elasticsearch` (`:9200`, `:9300`), Logstash `pre-event-logstash` (`:5044` TCP JSON ➔ `pre-ticket-YYYY.MM.DD`), Kibana `pre-event-kibana` (`:5601`)
 
 ---
 
@@ -67,7 +71,8 @@ ddd-start ──► ddd-controller ──► ddd-application ──► ddd-infra
 * **`ddd-start` (Bootstrap & Telemetry):**
   * `com.ddd.StartApplication`: Annotated with `@EnableScheduling`, `@SpringBootApplication(scanBasePackages = "com.ddd")`, `@EnableJpaRepositories(basePackages = "com.ddd")`, `@EntityScan(basePackages = "com.ddd")`.
   * `com.ddd.config.RuntimePoolMonitor`: Logs startup limits (`[Config-*]`) for Tomcat, Jackson, HikariCP, JPA, Redis/Redisson, Resilience4j, and JVM/OS file descriptors; samples peak metrics every `100ms` and prints 1-second delta `[Live]` and `[Alert]` lines during active traffic.
-  * Must **only** declare a direct dependency on `ddd-controller` (plus `micrometer-registry-prometheus`), pulling remaining modules transitively. Contains zero business logic.
+  * `src/main/resources/logback-spring.xml`: Routes `INFO+` logs to `CONSOLE` and async TCP JSON (`LOG_STASH` to `localhost:5044` with `mv_*` schema for Logstash/Elasticsearch).
+  * Must **only** declare direct bootstrap/observability dependencies (`ddd-controller`, `micrometer-registry-prometheus`, `logstash-logback-encoder`), pulling remaining modules transitively. Contains zero business logic.
 * **`ddd-controller` (HTTP / REST Adapter):**
   * `http/TicketDetailController`: Exposes 4 ticket detail benchmark endpoints + ping (see Section 3.1). Note: `ticketId` is accepted in the route path but currently ignored (queries look up `detailId`).
   * `exception/TicketExceptionHandler`: Annotated with `@RestControllerAdvice`; maps `TicketBusyException` to **HTTP `503 Service Unavailable`** so Vegeta counts lock timeouts as failures.
@@ -157,10 +162,11 @@ AI agents must be aware of these documented technical debts (`docs/01-software-d
     ./performance-tests/claude-vegeta-load-test.sh
     ```
   * *High-RPS Tip:* Before extreme RPS benchmarks, set `spring.jpa.show-sql: false` and `spring.jackson.serialization.indent-output: false` in `application.yml` to minimize I/O and serialization overhead.
-* **Verify Actuator, Tomcat & Prometheus Endpoints:**
+* **Verify Actuator, Tomcat, Prometheus & ELK Endpoints:**
   * Health: `curl -s http://localhost:1122/actuator/health | jq`
   * Tomcat Metrics: `curl -s http://localhost:1122/actuator/prometheus | grep tomcat_threads`
   * Circuit Breakers: `curl -s http://localhost:1122/actuator/circuitbreakers | jq`
+  * Elasticsearch Health & Indices: `curl -s http://localhost:9200/_cluster/health | jq` and `curl -s "http://localhost:9200/_cat/indices?v"`
 
 ---
 
@@ -190,7 +196,7 @@ Every time you propose, generate, or apply code or configuration changes, you **
   * DDD modules / layers (`VO`, `DTO`, `Entity`) / API contracts ➔ `docs/01-software-design/`
   * Caching, locks, Resilience4j flows ➔ `docs/02-system-design/`
   * Architectural choices & trade-offs (new ADR file; never rewrite old ADRs) ➔ `docs/03-system-decisions/`
-  * Docker Compose / Prometheus / Grafana / OS permissions ➔ `docs/04-devops-observability/`
+  * Docker Compose / Prometheus / Grafana / ELK / OS permissions ➔ `docs/04-devops-observability/`
   * Load test methodology & benchmark reports ➔ `docs/05-performance-testing/`
   * Developer setup / Git commit & tag rules ➔ `docs/06-team-guidelines/`
   * Troubleshooting symptoms & fixes ➔ `docs/07-runbooks/`

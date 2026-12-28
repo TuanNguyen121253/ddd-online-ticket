@@ -1,0 +1,6 @@
+# Bind Kibana web server (port 5601) to all network interfaces so host browser can reach http://localhost:5601
+server.host: 0.0.0.0
+# Point Kibana to the Elasticsearch container using the Docker Compose service name ("elasticsearch")
+elasticsearch.hosts: [ "http://elasticsearch:9200" ]
+# Disable Kibana's built-in stack monitoring UI calls to reduce background queries on the 256MB ES container
+monitoring.ui.container.elasticsearch.enabled: false
