@@ -32,4 +32,31 @@
             <scope>runtime</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Spring Boot Maven Plugin: converts the thin library JAR (~10 KB) into a
+                 self-contained executable fat JAR (~50+ MB) with all transitive dependencies
+                 (ddd-controller, ddd-application, ddd-infrastructure, ddd-domain) embedded. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- Explicitly declares the bootstrap entry point written to Start-Class
+                         in META-INF/MANIFEST.MF so 'java -jar' knows which main() to launch. -->
+                    <mainClass>com.ddd.StartApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <!-- Hooks into Maven's 'package' phase to repackage ddd-start-*.jar
+                                 as executable and rename the original thin JAR to *.jar.original. -->
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
 </project>
