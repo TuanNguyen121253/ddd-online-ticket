@@ -2,7 +2,7 @@
 
 A learning project for **Java 21, Spring Boot 3, Domain-Driven Design (DDD) and high-concurrency, distributed system design**.
 
-- **Current milestone:** `v1.2.0`, Guava L1 local cache + Redis L2 cache + Redisson distributed lock + Java 21 Virtual Threads. Measured L1+L2 cached reads: **20,000 RPS** with 100% HTTP 200 success (`p50 0.73 ms`, `p99 102.6–114.6 ms`) and up to **24,560 RPS** (`100%` success, bounded by single-host CPU/2,000-connection cap) — see [v1.2 report](05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md).
+- **Current milestone:** `v1.3.0`, ELK Stack centralized logging (Elasticsearch `7.17.25`, Logstash `7.17.25`, Kibana `7.17.25` + `LogstashTcpSocketAppender`) on top of `v1.2.0` Guava L1 + locked Redis L2 + Java 21 Virtual Threads (**20,000 RPS** with 100% HTTP 200 success, `p50 0.73 ms`, `p99 102.6–114.6 ms`; up to **24,560 RPS** peak — see [v1.2 report](./05-performance-testing/benchmarks/v1.2-ticket-detail-l1-l2-cache.md)).
 - **Rules and build commands for AI agents:** [`agents/AGENTS.md`](../agents/AGENTS.md)
 
 ## Start here
@@ -21,12 +21,12 @@ A learning project for **Java 21, Spring Boot 3, Domain-Driven Design (DDD) and 
 ddd-online-ticket/
 ├── agents/
 │   └── AGENTS.md              rules and commands for AI agents
-├── ddd-start/                 Spring Boot bootstrap, application.yml (port 1122)
+├── ddd-start/                 Spring Boot bootstrap, application.yml (port 1122), logback-spring.xml
 ├── ddd-controller/            HTTP adapters, ResultMessage<T>
 ├── ddd-application/           use cases, L1 Guava + L2 Redis cache orchestration, DTO mapping
 ├── ddd-domain/                core entities and repository interfaces
 ├── ddd-infrastructure/        MySQL, Redis and Redisson adapters
-├── environment/               Docker Compose stack
+├── environment/               Docker Compose stack (MySQL, Redis, Prometheus, Grafana, ELK)
 ├── performance-tests/         load test scripts
 │   └── reports/               raw load test output (large files stay out of Git)
 └── docs/
@@ -53,7 +53,7 @@ ddd-online-ticket/
 | `01-software-design` | Modules, dependency rules, object layers, data model, API contract | Redis, Docker or deployment behavior | Code structure changes |
 | `02-system-design` | Caching, concurrency, locks, request flows, fault tolerance | Class-by-class details | Runtime behavior changes |
 | `03-system-decisions` | One decision per file: options, trade-offs, consequences | Installation steps | A major choice is made (supersede old ADRs, do not rewrite them) |
-| `04-devops-observability` | Docker Compose, Prometheus, Grafana, exporters, permission fixes | Benchmark results | Infrastructure or monitoring changes |
+| `04-devops-observability` | Docker Compose, Prometheus, Grafana, ELK, exporters, permission fixes | Benchmark results | Infrastructure or monitoring changes |
 | `05-performance-testing` | Method, tool setup, one report per measured version | General app setup | A load test is run |
 | `06-team-guidelines` | Developer setup, commit and tagging rules | Emergency steps | Team workflow changes |
 | `07-runbooks` | Symptoms, diagnostic commands, fixes | Design debates | A new symptom and fix are found |
@@ -110,11 +110,12 @@ This table is about the **software**. The index below is about the **documents**
 
 | Feature | Status | Evidence |
 | --- | --- | --- |
-| Resilience4j circuit breaker and rate limiter | Configured, not used by ticket endpoints | `WelcomeController` uses `@RateLimiter`/`@CircuitBreaker`; `TicketDetailController` has none |
+| Resilience4j circuit breaker and rate limiter | Configured, not used by any endpoint | Instances in `application.yml`; not attached to `TicketDetailController` |
 | Direct MySQL read | Implemented | Load tested (`/ticket/no-cache/...`) |
 | Redis cached read (L2) | Implemented | Load tested (`/ticket/l2-cache/...`) |
 | Redisson distributed lock | Implemented | Load tested (`/ticket/distributed-lock-l2-cache/...`) |
-| L1 local cache (Guava) + Java 21 Virtual Threads | Implemented | Load tested up to 24.5k RPS ([v1.2 report](05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md)) |
+| L1 local cache (Guava) + Java 21 Virtual Threads | Implemented | Load tested up to 24.5k RPS ([v1.2 report](./05-performance-testing/benchmarks/v1.2-ticket-detail-l1-l2-cache.md)) |
+| Centralized logging (ELK Stack + Logback TCP) | Implemented | `environment/docker-compose-dev.yml` + `logback-spring.xml` (`pre-ticket-*`) |
 | Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | Single-instance 10-minute write TTL only |
 | Safe ordering (no overselling) | Planned |     |
 | Several app instances | Planned |     |
@@ -165,7 +166,9 @@ This table is about the **software**. The index below is about the **documents**
 | [Infrastructure guide](./04-devops-observability/infrastructure-guide.md) | `environment/docker-compose-dev.yml` services | Exists |
 | [Grafana dashboards](./04-devops-observability/grafana-dashboard-setup.md) | Port 3000; dashboards 1860 and 19004 | Exists |
 | [MySQL exporter](./04-devops-observability/mysqld-exporter-setup.md) | Port 9104, `.my.cnf`, dashboard 7362 | Exists |
-| [Docker permissions on Ubuntu](./04-devops-observability/docker-ubuntu-permissions.md) | Root-owned bind mounts | Exists |
+| [Docker permissions on Ubuntu](./04-devops-observability/docker-ubuntu-permission-data.md) | Root-owned bind mounts | Exists |
+| [ELK setup guide](./04-devops-observability/elk-setup-guide.md) | Elasticsearch, Logstash (`:5044`), Kibana (`:5601`), `logback-spring.xml` | Exists |
+| [Kibana search guide](./04-devops-observability/kibana-search-guide.md) | Querying `pre-ticket-*` (`mv_message`, `mv_logger`) in Discover vs. Dev Tools | Exists |
 
 ### `05-performance-testing`: load tests
 
