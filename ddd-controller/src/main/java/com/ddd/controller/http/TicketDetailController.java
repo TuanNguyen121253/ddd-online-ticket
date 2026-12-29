@@ -43,6 +43,26 @@ public class TicketDetailController {
                 .body(new Response("OK"));
     }
 
+    /* endpoints following lecture video */
+    /**
+     * Get ticket detail: L1 (Guava) -> L2 (Redis) -> distributed lock -> database.
+     *
+     * @param ticketId
+     * @param detailId
+     *
+     * @return ResultUtil
+     */
+    @GetMapping("/{ticketId}/detail/{detailId}")
+    public ResultMessage<TicketDetailDTO> getTicketDetailById (
+            @PathVariable("ticketId") Long ticketId,
+            @PathVariable("detailId") Long detailId
+    ) {
+        return ResultUtil.data(ticketDetailAppService.getTicketDetailById(detailId));
+    }
+
+    /* NOTE: Below are custom methods for learning concurrency and cache.
+        It uses TicketCacheMetrics to print out cache hit and miss at each layer
+    */
     /**
      * Get ticket detail directly from DB
      *

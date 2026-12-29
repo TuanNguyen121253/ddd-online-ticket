@@ -34,9 +34,12 @@ public class TicketDetailCacheService {
     private RedisInfrasService redisInfrasService;           // L2 cache (Redis)
     @Autowired
     private TicketDetailDomainService ticketDetailDomainService; // database, through the domain
+
+    /* NOTE: Below are custom methods for learning concurrency and cache.
+        It uses TicketCacheMetrics to print out cache hit and miss at each layer
+    */
     @Autowired
     private TicketCacheMetrics metrics;                      // counts and timings for load tests
-
     /**
      * L1 cache. Each application instance has its own copy.
      *

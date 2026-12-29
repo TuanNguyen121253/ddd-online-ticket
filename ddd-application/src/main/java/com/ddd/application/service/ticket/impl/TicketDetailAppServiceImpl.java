@@ -3,6 +3,7 @@ package com.ddd.application.service.ticket.impl;
 import com.ddd.application.mapper.TicketDetailMapper;
 import com.ddd.application.model.TicketDetailDTO;
 import com.ddd.application.service.cache.TicketDetailCacheService;
+import com.ddd.application.service.cache.TicketDetailCacheServiceRefactor;
 import com.ddd.application.service.ticket.TicketDetailAppService;
 import com.ddd.domain.model.entity.TicketDetail;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +23,21 @@ import org.springframework.stereotype.Service;
 public class TicketDetailAppServiceImpl implements TicketDetailAppService  {
     @Autowired
     TicketDetailCacheService ticketDetailCacheService;
+    @Autowired
+    TicketDetailCacheServiceRefactor ticketDetailCacheServiceRefactor;
 
+    /* endpoints following lecture video */
+
+    @Override
+    public TicketDetailDTO getTicketDetailById(Long ticketId) {
+        TicketDetail ticketDetail = ticketDetailCacheServiceRefactor.getTicketDetailById(ticketId);
+        // mapper to DTO and return
+        return TicketDetailMapper.mapperToTicketDetailDTO(ticketDetail);
+    }
+
+    /* NOTE: Below are custom methods for learning concurrency and cache.
+        It uses TicketCacheMetrics to print out cache hit and miss at each layer
+    */
     @Override
     public TicketDetailDTO getTicketDetailByIdNoCache(Long ticketId) {
         TicketDetail ticketDetail = ticketDetailCacheService.getTicketDetail(ticketId);
