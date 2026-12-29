@@ -55,9 +55,10 @@ public class TicketDetailController {
     @GetMapping("/{ticketId}/detail/{detailId}")
     public ResultMessage<TicketDetailDTO> getTicketDetailById (
             @PathVariable("ticketId") Long ticketId,
-            @PathVariable("detailId") Long detailId
+            @PathVariable("detailId") Long detailId,
+            @RequestParam(name = "version", required = false) Long version
     ) {
-        return ResultUtil.data(ticketDetailAppService.getTicketDetailById(detailId));
+        return ResultUtil.data(ticketDetailAppService.getTicketDetailById(detailId, version));
     }
 
     /* NOTE: Below are custom methods for learning concurrency and cache.

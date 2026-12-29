@@ -2,6 +2,7 @@ package com.ddd.application.service.ticket.impl;
 
 import com.ddd.application.mapper.TicketDetailMapper;
 import com.ddd.application.model.TicketDetailDTO;
+import com.ddd.application.model.cache.TicketDetailCache;
 import com.ddd.application.service.cache.TicketDetailCacheService;
 import com.ddd.application.service.cache.TicketDetailCacheServiceRefactor;
 import com.ddd.application.service.ticket.TicketDetailAppService;
@@ -29,8 +30,18 @@ public class TicketDetailAppServiceImpl implements TicketDetailAppService  {
     /* endpoints following lecture video */
 
     @Override
+    public TicketDetailDTO getTicketDetailById(Long ticketId, Long version) {
+        TicketDetailCache ticketDetailCache = ticketDetailCacheServiceRefactor.getTicketDetailById(ticketId, version);
+        // mapper to DTO and return
+        TicketDetailDTO ticketDetailDTO = TicketDetailMapper.mapperToTicketDetailDTO(ticketDetailCache.getTicketDetail());
+        // set version
+        ticketDetailDTO.setVersion(ticketDetailCache.getVersion());
+        return ticketDetailDTO;
+    }
+
+    @Override
     public TicketDetailDTO getTicketDetailById(Long ticketId) {
-        TicketDetail ticketDetail = ticketDetailCacheServiceRefactor.getTicketDetailById(ticketId);
+        TicketDetail ticketDetail = ticketDetailCacheService.getTicketDetailByIdL1L2CacheWithDistributedLock(ticketId);
         // mapper to DTO and return
         return TicketDetailMapper.mapperToTicketDetailDTO(ticketDetail);
     }
