@@ -1,6 +1,8 @@
 # README merge review
 
-A working note. Act on it, then delete it; it does not belong in `docs/`.
+> Historical reference. Use the [current documentation index](README.md) for current paths, feature status and contributor guidance.
+
+Review notes from the original index merge.
 
 ## A. Fixed in the merged README
 

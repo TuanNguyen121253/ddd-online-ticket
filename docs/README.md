@@ -2,16 +2,15 @@
 
 A learning project for **Java 21, Spring Boot 3, Domain-Driven Design (DDD) and high-concurrency, distributed system design**.
 
-- **Current milestone:** `v1.3.0`, ELK Stack centralized logging (Elasticsearch `7.17.25`, Logstash `7.17.25`, Kibana `7.17.25` + `LogstashTcpSocketAppender`) on top of `v1.2.0` Guava L1 + locked Redis L2 + Java 21 Virtual Threads (**20,000 RPS** with 100% HTTP 200 success, `p50 0.73 ms`, `p99 102.6–114.6 ms`; up to **24,560 RPS** peak — see [v1.2 report](./05-performance-testing/benchmarks/v1.2-ticket-detail-l1-l2-cache.md)).
-- **Rules and build commands for AI agents:** [`agents/AGENTS.md`](../agents/AGENTS.md)
+[Project overview and setup](../README.md) · [Load tests](../performance-tests/README.md) · [Codex workflow](../agents/openai/README.md)
 
 ## Start here
 
 | You are | Read in this order |
 | --- | --- |
-| New to the project | [Architecture](./01-software-design/ARCHITECTURE.md) → [Request flows](./02-system-design/request-flows.md) → [Roadmap](./00-product/roadmap.md) |
-| An AI coding agent | [`agents/AGENTS.md`](../agents/AGENTS.md) → [Architecture](./01-software-design/ARCHITECTURE.md) → [Business rules](./00-product/business-rules.md) |
-| Fixing a problem | [API debugging](./07-runbooks/api-debugging-runbook.md) → [Ticket detail API](./07-runbooks/ticket-detail-api-runbook.md) |
+| New to the project | [Architecture](./01-software-design/ARCHITECTURE.md) → [API contract](./01-software-design/api-contract.md) → [Roadmap](./00-product/roadmap.md) |
+| An AI coding agent | [Root instructions](../AGENTS.md) → [Project conventions](../agents/AGENTS.md) |
+| Fixing a problem | [API debugging](./07-runbooks/redis-mysql-debugging-guide.md) → [Ticket detail API](./07-runbooks/TicketDetailController.md) |
 
 ---
 
@@ -19,7 +18,9 @@ A learning project for **Java 21, Spring Boot 3, Domain-Driven Design (DDD) and 
 
 ```text
 ddd-online-ticket/
+├── AGENTS.md                  repository-wide instructions
 ├── agents/
+│   ├── openai/                Codex model selection and execution policies
 │   └── AGENTS.md              rules and commands for AI agents
 ├── ddd-start/                 Spring Boot bootstrap, application.yml (port 1122), logback-spring.xml
 ├── ddd-controller/            HTTP adapters, ResultMessage<T>
@@ -68,7 +69,7 @@ ddd-online-ticket/
 | Question | If yes |
 | --- | --- |
 | Can it be generated from code (API schema, table definitions, class list)? | Generate it; document only intent and rules |
-| Is it a command or rule an agent applies on every change? | Put it in `agents/AGENTS.md` |
+| Is it a command or rule an agent applies on every change? | Use `AGENTS.md` for activation and `agents/AGENTS.md` for project rules |
 | Does another document already cover it? | Link to it |
 | Is it a scratch note or raw test output? | Keep it out of `docs/` (raw test output goes in `performance-tests/reports/`) |
 | Would a developer or agent make a wrong decision without it? | Write it, using step 2 |
@@ -114,90 +115,84 @@ This table is about the **software**. The index below is about the **documents**
 | Direct MySQL read | Implemented | Load tested (`/ticket/no-cache/...`) |
 | Redis cached read (L2) | Implemented | Load tested (`/ticket/l2-cache/...`) |
 | Redisson distributed lock | Implemented | Load tested (`/ticket/distributed-lock-l2-cache/...`) |
-| L1 local cache (Guava) + Java 21 Virtual Threads | Implemented | Load tested up to 24.5k RPS ([v1.2 report](./05-performance-testing/benchmarks/v1.2-ticket-detail-l1-l2-cache.md)) |
+| L1 local cache (Guava) + Java 21 Virtual Threads | Implemented | Load tested up to 24.5k RPS ([v1.2 report](./05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md)) |
 | Centralized logging (ELK Stack + Logback TCP) | Implemented | `environment/docker-compose-dev.yml` + `logback-spring.xml` (`pre-ticket-*`) |
-| Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | Single-instance 10-minute write TTL only |
-| Safe ordering (no overselling) | Planned |     |
-| Several app instances | Planned |     |
+| Version-aware ticket reads | Implemented | Optional `version` on `GET /ticket/{ticketId}/detail/{detailId}` and a five-minute local cache |
+| Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | Local expiry and client version checks do not broadcast updates |
+| Stock deduction | In development | Level 1 uses a conditional update. Full order processing remains planned |
+| Multiple app instances | Setup documented | [NGINX guide](./04-devops-observability/high-consistency/multi-instance-nginx-setup.md) |
 
 ---
 
 ## 6. Document index
 
-**Exists:** listed in your original index. **Draft:** new, with proposed or blank values `[VERIFY 4]`.
+The links below cover the Markdown files in each topic folder. The
+[earlier index](README-gemini.md) and [merge review](README-review-claude.md)
+are historical references.
 
-### `00-product`: requirements and targets
+### 00 · Product
 
-| Document | Covers | Document status |
-| --- | --- | --- |
-| [Business rules](./00-product/business-rules.md) | Stock, orders, reservations | Draft |
-| [Targets and capacity](./00-product/slo-and-capacity.md) | RPS, p99 and availability targets | Draft |
-| [Roadmap](./00-product/roadmap.md) | Versions and the question each answers | Draft |
+- [Roadmap](./00-product/roadmap.md)
 
-### `01-software-design`: code structure
+### 01 · Software design
 
-| Document | Covers | Document status |
-| --- | --- | --- |
-| [Architecture](./01-software-design/ARCHITECTURE.md) | Module dependencies, packages, stereotypes | Exists |
-| [Object layers](./01-software-design/object-layer-architecture.md) | VO, DTO, Command, Query, Entity | Exists |
-| [Data model](./01-software-design/data-model.md) | Tables, ownership, indexes | Exists |
-| [API contract](./01-software-design/api-contract.md) | Endpoints and error codes | Exists |
-| [Domain dependency problem](./01-software-design/domain-dependency-problem.md) | Why the domain depends on JPA and Spring, and the fix | Exists |
+- [Module architecture](./01-software-design/ARCHITECTURE.md)
+- [API contract](./01-software-design/api-contract.md)
+- [Data model](./01-software-design/data-model.md)
+- [Domain dependencies on Spring and JPA](./01-software-design/domain-dependency-problem.md)
+- [Object layers and mapping](./01-software-design/object-layer-architecture.md)
 
-### `02-system-design`: runtime behavior
+### 02 · System design
 
-| Document | Covers | Document status |
-| --- | --- | --- |
-| [Caching and concurrency](./02-system-design/caching-and-concurrency-design.md) | L1 and L2 strategy, locks, penetration, stampede, avalanche | Exists |
-| [Resilience](./02-system-design/resilience-and-fault-tolerance.md) | Circuit breaker and rate limiter design | Exists |
-| [Cache specification](./02-system-design/cache/cache-specification.md) | L1 Guava + L2 Redis keys, TTL, lock keys, invalidation, failures | Exists |
-| [Request flows](./02-system-design/request-flows.md) | Cache hit, cache miss, order | Draft |
+- [Cache specification](./02-system-design/cache/cache-specification.md)
+- [Multi-level cache consistency](./02-system-design/cache/multi-level-cache-consistency.md)
+- [Caching and concurrency (Claude)](./02-system-design/caching-concurrency-and-distributed-design-claude.md)
+- [Caching and concurrency (Gemini)](./02-system-design/caching-concurrency-and-distributed-design-gemini.md)
+- [Circuit breaker](./02-system-design/resilience4j-high-traffic-circuit-breaker.md)
+- [Rate limiter](./02-system-design/resilience4j-high-traffic-ratelimiter-config.md)
 
-### `03-system-decisions`:
+### 03 · System decisions
 
-| Document | Covers | Document status |
-| --- | --- | --- |
-| [001: Redis L2 cache](./03-system-decisions/001-adopt-redis-l2-cache.md) | Context, trade-offs, consequences | Exists `[VERIFY 5]` |
+Reserved for future architecture decision records.
 
-### `04-devops-observability`: infrastructure and monitoring
+### 04 · DevOps and observability
 
-| Document | Covers | Document status |
-| --- | --- | --- |
-| [Infrastructure guide](./04-devops-observability/infrastructure-guide.md) | `environment/docker-compose-dev.yml` services | Exists |
-| [Grafana dashboards](./04-devops-observability/grafana-dashboard-setup.md) | Port 3000; dashboards 1860 and 19004 | Exists |
-| [MySQL exporter](./04-devops-observability/mysqld-exporter-setup.md) | Port 9104, `.my.cnf`, dashboard 7362 | Exists |
-| [Docker permissions on Ubuntu](./04-devops-observability/docker-ubuntu-permission-data.md) | Root-owned bind mounts | Exists |
-| [ELK setup guide](./04-devops-observability/elk-setup-guide.md) | Elasticsearch, Logstash (`:5044`), Kibana (`:5601`), `logback-spring.xml` | Exists |
-| [Kibana search guide](./04-devops-observability/kibana-search-guide.md) | Querying `pre-ticket-*` (`mv_message`, `mv_logger`) in Discover vs. Dev Tools | Exists |
+- [Run Docker Compose](./04-devops-observability/docker-how-to-run.md)
+- [Docker data permissions on Ubuntu](./04-devops-observability/docker-ubuntu-permission-data.md)
+- [ELK setup](./04-devops-observability/elk-setup-guide.md)
+- [Grafana dashboards](./04-devops-observability/grafana-dashboard-setup.md)
+- [Multiple instances with NGINX](./04-devops-observability/high-consistency/multi-instance-nginx-setup.md)
+- [Kibana searches](./04-devops-observability/kibana-search-guide.md)
+- [MySQL exporter](./04-devops-observability/mysqld-exporter-setup.md)
+- [Prometheus runbook](./04-devops-observability/prometheus-runbook.md)
+- [Redis exporter](./04-devops-observability/redis-exporter-setup.md)
 
-### `05-performance-testing`: load tests
+### 05 · Performance testing
 
-| Document | Covers | Document status |
-| --- | --- | --- |
-| [Load testing setup](./05-performance-testing/load-testing-installation-setup.md) | Vegeta 12.13.0, k6, `ulimit -n 65535` | Exists |
-| [Benchmark guide](./05-performance-testing/ticket-detail-benchmark-guide-gemini.md) | Step-up tests and percentiles | Exists |
-| [Load generator limits](./05-performance-testing/load-generator-vegeta-plot-bottleneck-guide.md) | Single-host limits, `LIVE=0` | Exists |
-| [v1.0 report: Redis L2](./05-performance-testing/benchmarks/v1.1.0-ticket-detail-distributed-lock-cache-tomcat-benchmark.md) | Cached read vs direct MySQL: cache 10,000 RPS; MySQL passed 2,000 and collapsed at 4,000 | Exists `[VERIFY 6]` |
-| [v1.2 report: Guava L1 + Redis L2](./05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md) | Guava L1 + locked Redis L2 + Virtual Threads: 100% success at 15k–24.5k RPS (`0.73ms` p50 at 20k) | Exists |
+- [v1.0.0 · Redis vs MySQL (Claude)](./05-performance-testing/benchmarks/ticket-detail-cache-vs-mysql-benchmark-v1.0.0-claude.md)
+- [v1.0.0 · Redis vs MySQL (Gemini)](./05-performance-testing/benchmarks/ticket-detail-cache-vs-mysql-benchmark-v1.0.0-gemini.md)
+- [v1.1.0 · Distributed locking and Tomcat](./05-performance-testing/benchmarks/v1.1.0-ticket-detail-distributed-lock-cache-tomcat-benchmark.md)
+- [v1.2.0 · Guava, Redis and virtual threads](./05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md)
+- [Vegeta plotting bottlenecks](./05-performance-testing/load-generator-vegeta-plot-bottleneck-guide.md)
+- [Tool installation](./05-performance-testing/load-testing-installation-setup.md)
+- [Load testing methodology](./05-performance-testing/load-testing-methodology.md)
+- [Performance testing architecture (Claude)](./05-performance-testing/performance-testing-architecture-guideline-claude.md)
+- [Performance testing architecture (Gemini)](./05-performance-testing/performance-testing-architecture-guideline-gemini.md)
+- [Ticket detail benchmark guide](./05-performance-testing/ticket-detail-benchmark-guide-gemini.md)
 
-### `06-team-guidelines`: how we work
+### 06 · Team guidelines
 
-| Document | Covers | Document status |
-| --- | --- | --- |
-| [Developer setup](./06-team-guidelines/developer-environment-setup.md) | JDK 21, Docker, Git, Redis | Exists |
-| [Commit guidelines](./06-team-guidelines/git-commit-guidelines.md) | Conventional Commits, `ops:` scopes | Exists |
-| [Tagging guidelines](./06-team-guidelines/git-tagging-guidelines.md) | SemVer annotated tags | Exists |
+- [Docker installation](./06-team-guidelines/docker-installation.md)
+- [Commit guidelines](./06-team-guidelines/git-commit-guidelines.md)
+- [Tagging guidelines](./06-team-guidelines/git-tagging-guidelines.md)
+- [GitHub remote setup](./06-team-guidelines/github-remote-setup.md)
 
-### `07-runbooks`: when something breaks
+### 07 · Runbooks
 
-| Document | Covers | Document status |
-| --- | --- | --- |
-| [Local observability](./07-runbooks/local-observability-runbook.md) | `/actuator/prometheus` and targets on port 9090 | Exists `[VERIFY 7]` |
-| [API debugging](./07-runbooks/api-debugging-runbook.md) | Controller, Redis, JPA, MySQL checks | Exists `[VERIFY 7]` |
-| [Ticket detail API](./07-runbooks/ticket-detail-api-runbook.md) | Call chain and errors | Exists `[VERIFY 7]` |
+- [Ticket detail controller](./07-runbooks/TicketDetailController.md)
+- [Local observability](./07-runbooks/local-observability-runbook.md)
+- [Redis and MySQL debugging](./07-runbooks/redis-mysql-debugging-guide.md)
 
-### `08-incidents`: postmortems
+### 08 · Incidents
 
-| Document | Covers | Document status |
-| --- | --- | --- |
-| [Postmortem template](./08-incidents/postmortem-template.md) | Timeline, evidence, cause, actions | Draft |
+Reserved for future incident reports.

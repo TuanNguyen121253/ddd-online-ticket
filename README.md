@@ -1,31 +1,29 @@
 # Online Ticket System (`ddd-online-ticket`)
 
-A high-concurrency, distributed backend learning project built with **Java 21**, **Spring Boot 3.3.5**, and **Pragmatic Domain-Driven Design (DDD)**—focusing on multi-level caching, distributed locking, Java 21 Virtual Threads, full-stack observability, and empirical Vegeta load testing (`v1.3.0`).
+This Java 21 and Spring Boot 3.3.5 project explores how a ticketing backend handles many people reading the same ticket at once. It uses five Maven modules to separate HTTP requests, application workflows, domain logic, persistence and startup.
 
----
+[Documentation index](docs/README.md) · [Load tests](performance-tests/README.md) · [Agent instructions](AGENTS.md) · [Codex workflow](agents/openai/README.md)
 
-## Core Engineering Pillars & Current Capabilities
+## Ticket detail and inventory
 
-1. **High Performance (Multi-Level Caching & Virtual Threads):**
-   * Progressive read-path architecture across four benchmarkable strategies: direct MySQL (`no-cache`), Redis L2 cache-aside (`l2-cache`), Redisson-locked L2 (`distributed-lock-l2-cache`), and in-process **Guava L1 + Redis L2 + Redisson Lock (`l1-l2-cache`)** powered by **Java 21 Virtual Threads**.
-2. **High Concurrency (Distributed Locking & Backpressure):**
-   * Guards cache misses against hot-key stampedes (`PRO_LOCK_KEY_ITEM{id}`) via Redisson double-checked locking (`RLock`), failing fast with **HTTP `503 Service Unavailable`** (`TicketBusyException` mapped by `TicketExceptionHandler`) when lock contention exceeds timeout thresholds.
-   * *(Ticket reservation/ordering write paths and cross-instance L1 Redis Pub/Sub invalidation are planned next milestones.)*
-3. **High Traffic & Observability (Metrics, Telemetry & Centralized Logging):**
-   * Custom 100ms-sampled runtime telemetry (`RuntimePoolMonitor` & `TicketCacheMetrics`), **Prometheus + Grafana** dashboards (JVM, Tomcat, MySQL, Redis, Node Exporter), and an **ELK Stack** (`Elasticsearch`, `Logstash`, `Kibana`) ingesting structured JSON logs over TCP (`logback-spring.xml`).
-   * *(Resilience4j `RateLimiter` and `CircuitBreaker` are configured in `application.yml` and ready to attach to endpoints.)*
+`GET /ticket/{ticketId}/detail/{detailId}` looks up the detail by `detailId`.
+A client can send the version from an earlier response as `?version=42`.
+The service checks the local Guava entry against that version before
+reusing it. See [cache consistency](docs/02-system-design/cache/multi-level-cache-consistency.md).
 
----
+The four benchmark routes below isolate the cost of MySQL, Redis, distributed locking and local caching. On the two locked benchmark paths, a request that times out waiting for the lock and still finds no cached value receives HTTP 503.
+
+The experimental `GET /orders/{ticketId}/{quantity}/level1` route is in development. **Calling it changes inventory.** It returns a boolean from a conditional stock update. Order creation and reservation guarantees remain separate work.
 
 ## Measured Benchmark Progression (12-CPU Single Host)
 
-All benchmarks were executed with **Vegeta (`v12.13.0`)** against `GET /ticket/.../1/detail/1` (`120s` sustained runs):
+These historical results depend on the host and configuration. Tests ran with **Vegeta (`v12.13.0`)** against `GET /ticket/.../1/detail/1` (`120s` sustained runs):
 
 | Version | Strategy & Runtime | Endpoint | Max Clean Sustained RPS (`p50 < 1 ms`) | Peak Tested RPS (`100%` HTTP 200) | Report |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Baseline** | Direct MySQL (No Cache) | `/ticket/no-cache/...` | `~2,000 RPS` *(collapsed at `4,000`)* | `2,000 RPS` | [v1.0.0 Report](./docs/05-performance-testing/benchmarks/ticket-detail-cache-vs-mysql-benchmark-v1.0.0-claude.md) |
-| **`v1.0.0`** | Redis L2 Cache-Aside (`10` Tomcat threads) | `/ticket/l2-cache/...` | `10,000–12,000 RPS` (`0.62 ms` `p50`) | `15,000 RPS` *(collapsed at `18k`)* | [v1.0.0 Report](./docs/05-performance-testing/benchmarks/ticket-detail-cache-vs-mysql-benchmark-v1.0.0-claude.md) |
-| **`v1.1.0`** | Redis L2 + Redisson Lock (`10` vs `200` Tomcat threads) | `/ticket/distributed-lock-l2-cache/...` | `10,000 RPS` (`0.75 ms` `p50`) | `12,000 RPS` *(collapsed at `15k`)* | [v1.1.0 Report](./docs/05-performance-testing/benchmarks/v1.1.0-ticket-detail-distributed-lock-cache-tomcat-benchmark) |
+| **`v1.0.0`** | Redis L2 Cache-Aside | `/ticket/l2-cache/...` | `10,000 RPS` (`0.62 ms` `p50`) | `12,000 RPS` *(2 of 3 runs passed)* | [v1.0.0 Report](./docs/05-performance-testing/benchmarks/ticket-detail-cache-vs-mysql-benchmark-v1.0.0-claude.md) |
+| **`v1.1.0`** | Redis L2 + Redisson Lock (`10` vs `200` Tomcat threads) | `/ticket/distributed-lock-l2-cache/...` | `10,000 RPS` (`0.75 ms` `p50`) | `12,000 RPS` *(collapsed at `15k`)* | [v1.1.0 Report](./docs/05-performance-testing/benchmarks/v1.1.0-ticket-detail-distributed-lock-cache-tomcat-benchmark.md) |
 | **`v1.2.0`** | **Guava L1 + Locked Redis L2 + Virtual Threads** | `/ticket/l1-l2-cache/...` | **`20,000 RPS` (`0.73 ms` `p50`)** | **`24,560 RPS`** *(single-host CPU bound)* | [v1.2.0 Report](./docs/05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md) |
 
 ---
@@ -41,6 +39,7 @@ ddd-online-ticket/
 ├── ddd-infrastructure/     # MySQL JPA persistence, RedisTemplate config, Redisson distributed lock adapters
 ├── environment/            # Docker Compose stack (MySQL, Redis, Prometheus, Grafana, Exporters, ELK)
 ├── performance-tests/      # Vegeta load test automation scripts and reports
+├── AGENTS.md               # Repository-wide Codex preflight and project instructions
 ├── agents/                 # AI coding agent conventions and project guardrails (AGENTS.md)
 ├── docs/                   # Architecture, system design, observability guides, runbooks, and benchmarks
 └── pom.xml                 # Parent Maven BOM & multi-module dependency management
@@ -83,20 +82,23 @@ docker compose -f environment/docker-compose-dev.yml up -d
 
 ### 2. Build & Run the Application
 ```bash
-# Clean and compile all modules
-mvn clean compile
+# Install sibling modules before running ddd-start separately
+mvn clean install
 
 # Run the application (starts on port 1122)
 mvn -pl ddd-start spring-boot:run
 ```
 
-### 3. Run a Vegeta Load Test
+### 3. Check the running application
+
+The [MySQL initialization script](environment/mysql/init/ticket_init.sql) seeds a fresh database. From a second terminal, check health and read a seeded ticket.
+
 ```bash
-LIVE=0 VEGETA_CPUS=12 WORKERS=12 MAX_CONNS=2000 \
-RATES="15000 20000 25000" RUNS=3 DURATION=120s \
-URL=http://localhost:1122/ticket/l1-l2-cache/1/detail/1 \
-./performance-tests/claude-vegeta-load-test.sh
+curl -fsS http://localhost:1122/actuator/health
+curl -fsS http://localhost:1122/ticket/1/detail/1
 ```
+
+Use the [load testing guide](performance-tests/README.md) for a short Vegeta run or a k6 ramp.
 
 ---
 
