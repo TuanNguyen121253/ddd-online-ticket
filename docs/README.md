@@ -119,7 +119,7 @@ This table is about the **software**. The index below is about the **documents**
 | Centralized logging (ELK Stack + Logback TCP) | Implemented | `environment/docker-compose-dev.yml` + `logback-spring.xml` (`pre-ticket-*`) |
 | Version-aware ticket reads | Implemented | Optional `version` on `GET /ticket/{ticketId}/detail/{detailId}` and a five-minute local cache |
 | Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | Local expiry and client version checks do not broadcast updates |
-| Stock deduction | In development | Level 1 uses a conditional update. Full order processing remains planned |
+| Stock deduction | Experimental | [Level 1 API and known risks](./01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code). Full order processing remains planned. |
 | Multiple app instances | Setup documented | [NGINX guide](./04-devops-observability/high-consistency/multi-instance-nginx-setup.md) |
 
 ---

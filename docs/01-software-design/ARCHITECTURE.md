@@ -18,7 +18,8 @@ Related: [object layers](./object-layer-architecture.md) · [API contract](./api
 | Resilience4j | Configured, **protects no endpoint** | Included in `pom.xml` and configured in `ddd-start/src/main/resources/application.yml`, but not currently used on `TicketDetailController` or any other endpoint |
 | Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | [Roadmap](../00-product/roadmap.md); L1 entries currently expire only by 10-minute write TTL |
 | Cache expiry (TTL) and "not found" caching in L2 | Planned | "TODO" comments in `TicketDetailCacheService` (`loadAndCache`) |
-| Booking, orders, payment | Planned | Tables only, see [data model](./data-model.md) |
+| Level 1 stock deduction | Experimental | HTTP controller → application service → domain service → repository adapter → MySQL. [API contract](api-contract.md#5-level-1-stock-deduction-experimental-from-code) |
+| Booking, order persistence, payment | Planned | Schema tables exist. See [data model](data-model.md). |
 | Messaging (Kafka or RabbitMQ) | Planned | [Roadmap](../00-product/roadmap.md); no dependency in any `pom.xml` |
 | Automated tests | None | No `src/test` in any module |
 

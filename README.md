@@ -13,7 +13,7 @@ reusing it. See [cache consistency](docs/02-system-design/cache/multi-level-cach
 
 The four benchmark routes below isolate the cost of MySQL, Redis, distributed locking and local caching. On the two locked benchmark paths, a request that times out waiting for the lock and still finds no cached value receives HTTP 503.
 
-The experimental `GET /orders/{ticketId}/{quantity}/level1` route is in development. **Calling it changes inventory.** It returns a boolean from a conditional stock update. Order creation and reservation guarantees remain separate work.
+The experimental `GET /orders/{ticketId}/{quantity}/level1` route is in development. **Calling it changes inventory.** It returns a boolean from a conditional stock update. A retry can deduct again. See the [API contract and proposed fixes](docs/01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code). Order creation and reservation guarantees remain separate work.
 
 ## Measured Benchmark Progression (12-CPU Single Host)
 

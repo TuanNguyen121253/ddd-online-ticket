@@ -107,3 +107,28 @@ Correlate timestamps (`start` column in `summary.csv`) against `app.log` (`[Live
    * `jvm(systemCpu=98–100%)` while `jvm(cpu=6–15%)` indicates that Vegeta + Docker + Spring Boot are competing for CPU on the same host, starving JVM/Redis threads.
 4. **Periodic 10-Second Latency Spikes:**
    * Brief 1–2s queue spikes every 10s correspond to Prometheus's scrape interval (`10s` in `environment/prometheus/prometheus.yml`) and minor G1GC cycles (`gcMs` in `[Live]`).
+
+## Level 1 stock deduction JMeter plan
+
+These scenarios are planned. Run them against an isolated test database.
+Use one `ticket_item.id` and quantity `1` for all requests in a scenario.
+Set `stock_available` to 1,000 before each run and read it directly from
+MySQL afterward. Count JSON `true` and `false` bodies separately from HTTP
+failures. See the [API contract](../01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code).
+
+| Threads | Loops per thread | Expected true | Expected false | Final stock |
+| --- | --- | --- | --- | --- |
+| 200 | 2 | 400 | 0 | 600 |
+| 200 | 3 | 600 | 0 | 400 |
+| 200 | 6 | 1,000 | 200 | 0 |
+
+The table assumes every request completes and no database error occurs.
+Use a short ramp-up for the same-item contention test. Compare p95 and p99
+latency with MySQL row-lock waits, connection-pool metrics and application
+logs. The boolean response alone cannot identify a database failure.
+
+For the retry check, send the same logical purchase twice with enough
+stock. The existing endpoint can reduce stock from 1,000 to 998. Once
+idempotency is implemented, replay the same key sequentially and
+concurrently. Expect the same outcome and stock of 999. As a control,
+send two distinct keys and expect stock of 998.
