@@ -1,8 +1,10 @@
-# `ddd-online-ticket` Documentation Hub
+# `ddd-online-ticket` Documentation Hub (archived draft)
+
+> Historical reference. Use the [current documentation index](README.md) for current paths, feature status and contributor guidance.
 
 A learning and reference project for **Java 21, Spring Boot 3, Domain-Driven Design (DDD), and High-Concurrency Distributed System Design**.
 
-* **Current Milestone:** `v1.0-redis-l2-cache` (Sustaining **10,000–12,000 RPS** at `0.52ms–0.95ms` `p50` latency)
+* **Original milestone estimate (superseded by the benchmark reports):** `v1.0-redis-l2-cache` (Sustaining **10,000–12,000 RPS** at `0.52ms–0.95ms` `p50` latency)
 * **AI Coding Agent Rules & Build Commands:** See [`AGENTS.md`](../AGENTS.md) in the repository root.
 
 ---
@@ -110,35 +112,35 @@ Review these questions before tagging any release milestone (`git tag -a`). Ever
 * **[Domain dependency problem (`domain-dependency-problem.md`)](./01-software-design/domain-dependency-problem.md)** *(implemented)* — Why `ddd-domain` depends on JPA and Spring, and the proposed fix.
 
 ### `02-system-design` — Distributed Systems, Caching & Resilience
-* **[Caching and concurrency (`caching-and-concurrency-design.md`)](./02-system-design/caching-and-concurrency-design.md)** *(implemented)* — Multi-level cache architecture (L1/L2), Redisson distributed locks, and defenses against Cache Penetration, Stampede, and Avalanche.
-* **[Cache specification (`cache-specification.md`)](./02-system-design/cache-specification.md)** *(implemented)* — Exact Redis key prefixes (`PRO_TICKET:ITEM:{id}`), Jackson serialization rules, connection limits (`10,000` Redis vs. `151` MySQL), and `v1.1.0` lock remediation plan.
-* **[Resilience and fault tolerance (`resilience-and-fault-tolerance.md`)](./02-system-design/resilience-and-fault-tolerance.md)** *(implemented)* — Resilience4j Circuit Breaker and Rate Limiter design to prevent cascading downstream failures.
+* **Caching and concurrency (`caching-and-concurrency-design.md`)** *(implemented)* — Multi-level cache architecture (L1/L2), Redisson distributed locks, and defenses against Cache Penetration, Stampede, and Avalanche.
+* **Cache specification (`cache-specification.md`)** *(implemented)* — Exact Redis key prefixes (`PRO_TICKET:ITEM:{id}`), Jackson serialization rules, connection limits (`10,000` Redis vs. `151` MySQL), and `v1.1.0` lock remediation plan.
+* **Resilience and fault tolerance (`resilience-and-fault-tolerance.md`)** *(implemented)* — Resilience4j Circuit Breaker and Rate Limiter design to prevent cascading downstream failures.
 * **Request flows** *(planned)* — End-to-end sequence diagrams for read-through caching and locked cache rebuilds.
 
 ### `03-system-decisions` — System Architecture Decision Records
 * **001: Adopt Redis L2 cache** *(planned)* — Why Redis L2 read-through caching was chosen over direct MySQL connection pool scaling.
 
 ### `04-devops-observability` — Infrastructure & Monitoring
-* **[Infrastructure guide (`infrastructure-guide.md`)](./04-devops-observability/infrastructure-guide.md)** *(implemented)* — Overview of local Docker Compose services (`environment/docker-compose-dev.yml`).
+* **Infrastructure guide (`infrastructure-guide.md`)** *(implemented)* — Overview of local Docker Compose services (`environment/docker-compose-dev.yml`).
 * **[Grafana dashboard setup (`grafana-dashboard-setup.md`)](./04-devops-observability/grafana-dashboard-setup.md)** *(implemented)* — Connecting Grafana (`:3000`) to Prometheus and importing Node Exporter (`1860`) and Spring Boot 3 (`19004`) dashboards.
 * **[MySQL exporter setup (`mysqld-exporter-setup.md`)](./04-devops-observability/mysqld-exporter-setup.md)** *(implemented)* — Configuring `mysqld_exporter` (`:9104`), `.my.cnf` mounts, and Grafana MySQL Dashboard (`7362`).
-* **[Docker permissions on Ubuntu (`docker-ubuntu-permissions.md`)](./04-devops-observability/docker-ubuntu-permissions.md)** *(implemented)* — Resolving root-owned bind-mount folders (`chown -R 1000:1000` and named volumes).
+* **Docker permissions on Ubuntu (`docker-ubuntu-permissions.md`)** *(implemented)* — Resolving root-owned bind-mount folders (`chown -R 1000:1000` and named volumes).
 
 ### `05-performance-testing` — Load Testing & Empirical Benchmarks
-* **[Load testing setup (`load-testing-setup.md`)](./05-performance-testing/load-testing-setup.md)** *(implemented)* — Installing Vegeta `v12.13.0` and Grafana k6 on Ubuntu + `ulimit -n 65535` socket tuning.
-* **[Benchmark guide (`ticket-detail-benchmark-guide.md`)](./05-performance-testing/ticket-detail-benchmark-guide.md)** *(implemented)* — Running step-up attacks and interpreting `p50`/`p95`/`p99` percentiles alongside Grafana panels.
-* **[Load generator limits (`load-generator-bottleneck-guide.md`)](./05-performance-testing/load-generator-bottleneck-guide.md)** *(implemented)* — Preventing single-host CPU/Kitty crashes at 10k+ RPS (`LIVE=0` mode and `sysctl` TCP reuse).
-* **[v1.0 report: Redis L2 cache (`benchmarks/v1.0-ticket-detail-redis-l2.md`)](./05-performance-testing/benchmarks/v1.0-ticket-detail-redis-l2.md)** *(implemented)* — Milestone `v1.0` benchmark proving **10,000–12,000 RPS (`0.52ms–0.95ms` `p50`)** vs. `2,000 RPS` direct MySQL ceiling.
+* **Load testing setup (`load-testing-setup.md`)** *(implemented)* — Installing Vegeta `v12.13.0` and Grafana k6 on Ubuntu + `ulimit -n 65535` socket tuning.
+* **Benchmark guide (`ticket-detail-benchmark-guide.md`)** *(implemented)* — Running step-up attacks and interpreting `p50`/`p95`/`p99` percentiles alongside Grafana panels.
+* **Load generator limits (`load-generator-bottleneck-guide.md`)** *(implemented)* — Preventing single-host CPU/Kitty crashes at 10k+ RPS (`LIVE=0` mode and `sysctl` TCP reuse).
+* **v1.0 report: Redis L2 cache (`benchmarks/v1.0-ticket-detail-redis-l2.md`)** *(implemented)* — Milestone `v1.0` benchmark proving **10,000–12,000 RPS (`0.52ms–0.95ms` `p50`)** vs. `2,000 RPS` direct MySQL ceiling.
 
 ### `06-team-guidelines` — Onboarding & Collaboration Standards
-* **[Developer setup (`developer-environment-setup.md`)](./06-team-guidelines/developer-environment-setup.md)** *(implemented)* — Local installation checklist for OpenJDK 21, Docker, Git, and Redis.
+* **Developer setup (`developer-environment-setup.md`)** *(implemented)* — Local installation checklist for OpenJDK 21, Docker, Git, and Redis.
 * **[Commit guidelines (`git-commit-guidelines.md`)](./06-team-guidelines/git-commit-guidelines.md)** *(implemented)* — Conventional Commits v1.0.0, 50/72 rule, DDD module scopes, and DevOps/SRE `ops:` conventions.
 * **[Tagging guidelines (`git-tagging-guidelines.md`)](./06-team-guidelines/git-tagging-guidelines.md)** *(implemented)* — SemVer annotated tag conventions (`git tag -a`) for architecture and benchmark milestones.
 
 ### `07-runbooks` — Operational & Debugging Playbooks
 * **[Local observability (`local-observability-runbook.md`)](./07-runbooks/local-observability-runbook.md)** *(implemented)* — Starting Docker + Spring Boot and verifying `/actuator/prometheus` and Prometheus targets (`:9090`).
-* **[API debugging (`api-debugging-runbook.md`)](./07-runbooks/api-debugging-runbook.md)** *(implemented)* — Top-down troubleshooting checklist across Controller, Redis, JPA, and MySQL.
-* **[Ticket detail API (`ticket-detail-api-runbook.md`)](./07-runbooks/ticket-detail-api-runbook.md)** *(implemented)* — End-to-end call chain, class map, and error resolution guide for `TicketDetailController`.
+* **API debugging (`api-debugging-runbook.md`)** *(implemented)* — Top-down troubleshooting checklist across Controller, Redis, JPA, and MySQL.
+* **Ticket detail API (`ticket-detail-api-runbook.md`)** *(implemented)* — End-to-end call chain, class map, and error resolution guide for `TicketDetailController`.
 
 ### `08-incidents` — Postmortems & Load Test Collapses
 * **Postmortem template** *(planned)* — Standard template for recording root cause, timeline, and preventive actions after failures.

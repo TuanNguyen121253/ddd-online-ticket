@@ -1,7 +1,9 @@
 # AGENTS.md — AI Coding Agent Rules & Project Conventions
 
-> **System Directive for AI Agents:**
-> This file is the authoritative, self-contained instruction set and architectural reference for AI coding assistants working in `ddd-online-ticket` (both IDE agents and web chatbot sessions). This file lives at `agents/AGENTS.md`. You must strictly follow every rule below. **Do not hallucinate, infer, or assume missing context.**
+Start with the [repository instructions](../AGENTS.md). For Codex, complete
+the [model and effort preflight](openai/README.md) before substantive work.
+If the root instructions were not loaded automatically, read them now.
+Use this file for project conventions after confirmation.
 
 ---
 
@@ -105,7 +107,15 @@ AI agents must be aware of these documented technical debts (`docs/01-software-d
 
 ## 3. System Design: Caching Flows, Middleware Limits & Measured Baselines
 
-### 3.1 Active Endpoints & Multi-Level Cache Architecture (`v1.2.0`)
+### 3.1 Ticket detail reads
+
+`GET /ticket/{ticketId}/detail/{detailId}` passes `detailId` and the optional
+`version` query parameter to the application service. `TicketDetailCacheServiceRefactor`
+uses a five-minute Guava write TTL and returns a version in the DTO.
+The four benchmark routes below use separate read strategies. Their cached
+values share Redis keys with the versioned route but have a different
+shape. Follow the [test isolation guidance](../performance-tests/README.md).
+
 1. `GET /ticket/no-cache/{ticketId}/detail/{detailId}` — Direct MySQL read baseline.
 2. `GET /ticket/l2-cache/{ticketId}/detail/{detailId}` — Unlocked Redis L2 cache-aside (`PRO_TICKET:ITEM:{id}`, stored without TTL).
 3. `GET /ticket/distributed-lock-l2-cache/{ticketId}/detail/{detailId}` — Redis L2 cache-aside guarded by Redisson double-checked locking (`PRO_LOCK_KEY_ITEM{id}`, `tryLock(1, 5, TimeUnit.SECONDS)`), throwing `TicketBusyException` (HTTP `503`) on lock timeout.
@@ -123,16 +133,16 @@ AI agents must be aware of these documented technical debts (`docs/01-software-d
    ```
 
 ### 3.2 Cache & Concurrency Rules
-* **Guava L1 Config:** `initialCapacity(10)`, `maximumSize(1000)`, `concurrencyLevel(12)`, `expireAfterWrite(10, TimeUnit.MINUTES)`, `recordStats()`.
-* **Staleness & Stock Safety Rule:** Because Guava L1 is local to each JVM instance with a 10-minute write TTL and no cross-instance invalidation yet, **never decide a ticket sale or deduct inventory from L1 cache**.
+* **Benchmark Guava L1 config:** `initialCapacity(10)`, `maximumSize(1000)`, `concurrencyLevel(12)`, `expireAfterWrite(10, TimeUnit.MINUTES)`, `recordStats()`.
+* **Staleness & Stock Safety Rule:** Because Guava L1 is local to each JVM instance with no cross-instance invalidation yet, **never decide a ticket sale or deduct inventory from L1 cache**.
 * **Virtual Thread Pinning Rule:** Because `spring.threads.virtual.enabled: true` is active, **never use `synchronized` blocks** around blocking Redis, Redisson, or JDBC calls—always use Redisson `RLock` or `ReentrantLock` to avoid pinning carrier threads.
 * **Middleware Capacity Mismatch:** Redis standalone `maxclients` is `10,000`, whereas MySQL `max_connections` is `151` (`HikariCP` max pool is `100`). Cache-miss storms must always be absorbed before reaching MySQL.
 
 ### 3.3 Measured Capacity Baselines (12-CPU Single Host)
 * **Uncached MySQL (`/no-cache`):** `~2,000 RPS` max sustained (collapsed at `4,000 RPS`).
-* **`v1.0.0` (Unlocked Redis L2, `200` platform threads):** `10,000–12,000 RPS` sustained (`0.62 ms` `p50`); collapsed at `18,000 RPS` (`8,192` `maxConnections` saturated).
+* **`v1.0.0` (Unlocked Redis L2):** 10,000 RPS sustained. One of three runs failed at 12,000 RPS.
 * **`v1.1.0` (Locked Redis L2, `10` platform threads):** `10,000 RPS` sustained (`0.75 ms` `p50`); collapsed at `15,000 RPS` (`maxThreads=10` queue starvation).
-* **`v1.2.0` (Guava L1 + Locked Redis L2 + Virtual Threads):** **`20,000 RPS` sustained with 100% HTTP `200` (`0.73 ms` `p50`, `102–114 ms` `p99`)** and **`24,560 RPS` peak (`100%` success)**, bounded by single-host CPU (`99–100%`) and Vegeta's `MAX_CONNS=2000` cap (`docs/05-performance-testing/benchmarks/v1.2-ticket-detail-l1-l2-cache.md`).
+* **`v1.2.0` (Guava L1 + Locked Redis L2 + Virtual Threads):** **`20,000 RPS` sustained with 100% HTTP `200` (`0.73 ms` `p50`, `102–114 ms` `p99`)** and **`24,560 RPS` peak (`100%` success)**, bounded by single-host CPU (`99–100%`) and Vegeta's `MAX_CONNS=2000` cap (`docs/05-performance-testing/benchmarks/v1.2.0-ticket-detail-l1-l2-cache-benchmark.md`).
 
 ---
 
@@ -154,12 +164,12 @@ AI agents must be aware of these documented technical debts (`docs/01-software-d
   * Run **`Java DDD Online Ticket`** (`com.ddd.StartApplication`, `-cp ddd-start`, working directory = repo root) from **IntelliJ IDEA**.
 * **Run Vegeta Load Tests (`performance-tests/claude-vegeta-load-test.sh`):**
   * Use `LIVE=0` for `RATES >= 9000` (`LIVE=1` only for `RATES <= 8000`).
-  * **Vegeta `v12.13.0` CLI Warning:** Do **not** pass `-max-workers` (unsupported in `v12.13.0`); use `VEGETA_CPUS`, `WORKERS`, and `MAX_CONNS`:
+  * The wrapper passes `-max-workers`. Check `vegeta attack -help` for support and set `MAX_WORKERS` to control the cap.
     ```bash
     LIVE=0 VEGETA_CPUS=12 WORKERS=12 MAX_CONNS=2000 \
     RATES="15000 20000 25000" RUNS=3 DURATION=120s \
     URL=http://localhost:1122/ticket/l1-l2-cache/1/detail/1 \
-    ./performance-tests/claude-vegeta-load-test.sh
+    bash performance-tests/claude-vegeta-load-test.sh
     ```
   * *High-RPS Tip:* Before extreme RPS benchmarks, set `spring.jpa.show-sql: false` and `spring.jackson.serialization.indent-output: false` in `application.yml` to minimize I/O and serialization overhead.
 * **Verify Actuator, Tomcat, Prometheus & ELK Endpoints:**
@@ -185,20 +195,6 @@ AI agents must be aware of these documented technical debts (`docs/01-software-d
 
 ## 6. Commit & Documentation Synchronization Rules (MANDATORY)
 
-Every time you propose, generate, or apply code or configuration changes, you **MUST** conclude your response with:
-1. **A Commit Message** following Conventional Commits `v1.0.0` (50-character subject limit, 72-character body wrap, using DDD module scopes such as `root`, `agents`, `ddd-start`, `ddd-controller`, `ddd-application`, `ddd-infrastructure`, `ddd-domain`, `docs`, `chore(infra):`, or `ops:`).
-2. **A Documentation Impact Checklist** identifying exact files under `docs/` that must be updated or created according to `docs/README.md` (Sections 2 & 3).
-
-### Documentation Governance Quick-Map
-* **Single Source of Truth:** Never duplicate rules across files; link to the canonical document.
-* **Folder Routing:**
-  * Business rules / SLOs / roadmap ➔ `docs/00-product/`
-  * DDD modules / layers (`VO`, `DTO`, `Entity`) / API contracts ➔ `docs/01-software-design/`
-  * Caching, locks, Resilience4j flows ➔ `docs/02-system-design/`
-  * Architectural choices & trade-offs (new ADR file; never rewrite old ADRs) ➔ `docs/03-system-decisions/`
-  * Docker Compose / Prometheus / Grafana / ELK / OS permissions ➔ `docs/04-devops-observability/`
-  * Load test methodology & benchmark reports ➔ `docs/05-performance-testing/`
-  * Developer setup / Git commit & tag rules ➔ `docs/06-team-guidelines/`
-  * Troubleshooting symptoms & fixes ➔ `docs/07-runbooks/`
-  * Outages & collapsed load test postmortems ➔ `docs/08-incidents/`
-* **Master Index Sync:** Whenever a new file is added to `docs/` or a draft/planned doc becomes implemented, update `docs/README.md` (Sections 5 & 6).
+Every time you propose, generate, or apply code, configuration or documentation changes, you **MUST** conclude your response with:
+1. **A commit message** following the [commit guidelines](../docs/06-team-guidelines/git-commit-guidelines.md), including the scoped subject and bullet body.
+2. **A documentation impact checklist** naming affected files under `docs/`. Follow [sections 2 and 3](../docs/README.md) for placement and update sections 5 and 6 when feature status or the document inventory changes.
