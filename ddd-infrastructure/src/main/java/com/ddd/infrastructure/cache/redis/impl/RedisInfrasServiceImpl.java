@@ -134,4 +134,9 @@ public class RedisInfrasServiceImpl implements RedisInfrasService {
     public int getInt(String key) {
         return (int) redisTemplate.opsForValue().get(key);
     }
+
+    @Override
+    public RedisTemplate<String, Object> getRedisTemplate() {
+        return redisTemplate;
+    }
 }

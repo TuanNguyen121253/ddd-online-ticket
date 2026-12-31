@@ -1,6 +1,9 @@
 package com.ddd.application.service.order.impl;
 
+import com.ddd.application.service.order.CacheExecutionMode;
+import com.ddd.application.service.order.StockDeductionMode;
 import com.ddd.application.service.order.TicketOrderAppService;
+import com.ddd.application.service.order.cache.StockOrderCacheService;
 import com.ddd.domain.service.TicketOrderDomainService;
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.PessimisticLockException;
@@ -13,18 +16,80 @@ import org.springframework.stereotype.Service;
 public class TicketOrderAppServiceImpl implements TicketOrderAppService {
     @Autowired
     private TicketOrderDomainService ticketOrderDomainService;
+    @Autowired
+    private StockOrderCacheService stockOrderCacheService;
 
     @Override
     public boolean decreaseStockLevel1(Long ticketId, int quantity) {
-        try {
+        return getStockAvailableAndDeductAtDb(ticketId, quantity, StockDeductionMode.NON_IDEMPOTENT_DECREMENT);
+    }
 
+    @Override
+    public boolean decreaseStockLevel3CAS(Long ticketId, int quantity) {
+        return getStockAvailableAndDeductAtDb(ticketId, quantity, StockDeductionMode.COMPARE_AND_SWAP);
+    }
+
+    @Override
+    public boolean decreaseStockAtDbNonIdempotence(Long ticketId, int quantity) {
+        return getStockAvailableAndDeductAtDb(ticketId, quantity, StockDeductionMode.NON_IDEMPOTENT_DECREMENT);
+    }
+
+    @Override
+    public boolean decreaseStockAtDbCAS(Long ticketId, int quantity) {
+        return getStockAvailableAndDeductAtDb(ticketId, quantity, StockDeductionMode.COMPARE_AND_SWAP);
+    }
+
+    private boolean getStockAvailableAndDeductAtDb(Long ticketId, int quantity, StockDeductionMode stockDeductionMode) {
+        try {
             // A concurrent write can make this read stale. The UPDATE checks stock again.
             int stockAvailable = ticketOrderDomainService.getStockAvailable(ticketId);
             if (stockAvailable < quantity) {
                 log.info("Case: stockAvailable < quantity | {}, {}", stockAvailable, quantity);
                 return false;
             }
-            // This write does not invalidate cached ticket details.
+            if (stockDeductionMode.equals(StockDeductionMode.COMPARE_AND_SWAP)) {
+                return ticketOrderDomainService.decreaseStockLevel3CAS(ticketId, stockAvailable, quantity);
+            } else if (stockDeductionMode.equals(StockDeductionMode.NON_IDEMPOTENT_DECREMENT)) {
+                // A concurrent write can make this read stale. The UPDATE checks stock again.
+                return ticketOrderDomainService.decreaseStockLevel1(ticketId, quantity);
+            } else {
+                return false;
+            }
+        } catch (PessimisticLockException e) {
+            // The boolean result does not distinguish lock failure from low stock.
+            log.warn("Pessimistic Locking failed for ticketId={}", ticketId);
+            return false;
+        } catch (LockTimeoutException e) {
+            log.error("Lock timeout while processing ticketId={}", ticketId, e);
+            return false;
+        } catch (Exception e) {
+            log.error("Unexpected error when decreasing stock for ticketId={}", ticketId, e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean decreaseStockWithCacheNonIdempotence(Long ticketId, int quantity) {
+        return checkCacheAndDeduct(ticketId, quantity, CacheExecutionMode.STANDARD);
+    }
+
+    @Override
+    public boolean decreaseStockWithLuaNonIdempotence(Long ticketId, int quantity) {
+        return checkCacheAndDeduct(ticketId, quantity, CacheExecutionMode.LUA_SCRIPT);
+    }
+
+    private boolean checkCacheAndDeduct(Long ticketId, int quantity, CacheExecutionMode cacheExecutionMode) {
+        try {
+            int oldStockAvailable = 0;
+            if (cacheExecutionMode.equals(CacheExecutionMode.STANDARD)) {
+                oldStockAvailable = stockOrderCacheService.decreaseStockCache(ticketId, quantity);
+            } else if (cacheExecutionMode.equals(CacheExecutionMode.LUA_SCRIPT)) {
+                oldStockAvailable = stockOrderCacheService.decreaseStockCacheByLUA(ticketId, quantity);
+            }
+            if (oldStockAvailable == 0) {
+                log.info("Stock not available for ticketId={}, stockAvailable={}, order quantity={}", ticketId, oldStockAvailable, quantity);
+                return false;
+            }
             return ticketOrderDomainService.decreaseStockLevel1(ticketId, quantity);
         } catch (PessimisticLockException e) {
             // The boolean result does not distinguish lock failure from low stock.

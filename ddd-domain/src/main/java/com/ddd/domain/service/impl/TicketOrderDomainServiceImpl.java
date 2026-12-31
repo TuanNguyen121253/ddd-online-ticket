@@ -16,6 +16,11 @@ public class TicketOrderDomainServiceImpl implements TicketOrderDomainService {
     }
 
     @Override
+    public boolean decreaseStockLevel3CAS(Long ticketId, int oldStockAvailable, int orderQuantity) {
+        return ticketOrderRepository.decreaseStockLevel3CAS(ticketId, oldStockAvailable, orderQuantity);
+    }
+
+    @Override
     public int getStockAvailable(Long ticketId) {
         return ticketOrderRepository.getStockAvailable(ticketId);
     }

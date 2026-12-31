@@ -14,8 +14,14 @@ public class TicketOrderRepositoryImpl implements TicketOrderRepository {
 
     @Override
     public boolean decreaseStockLevel1(Long tickerId, int quantity) {
-        log.info("Run test:decreaseStockLevel1 with: | {}, {} ", tickerId, quantity);
+//        log.info("Run test:decreaseStockLevel1 with: | {}, {} ", tickerId, quantity);
         return ticketOrderJPAMapper.decreaseStockLevel1(tickerId, quantity) > 0;
+    }
+
+    @Override
+    public boolean decreaseStockLevel3CAS(Long tickerId, int oldStockAvailable, int orderQuantity) {
+        log.info("Run test:decreaseStockLevel3CAS with: | {}, {}, {} ", tickerId, oldStockAvailable, orderQuantity);
+        return ticketOrderJPAMapper.decreaseStockLevel3CAS(tickerId, oldStockAvailable, orderQuantity) > 0;
     }
 
     @Override
