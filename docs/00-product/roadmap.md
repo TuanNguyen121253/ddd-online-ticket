@@ -1,6 +1,6 @@
 # Project Roadmap (`ddd-online-ticket`)
 
-Each milestone builds one core high-concurrency capability, verified with Vegeta/k6 benchmarks and Grafana metrics before moving to the next.
+Each milestone builds one core high-concurrency capability, verified with Vegeta benchmarks, JMeter stock tests or Grafana metrics before moving to the next.
 
 | Version | Milestone Focus | Core Question to Answer | Done When | Status |
 | :--- | :--- | :--- | :--- | :--- |

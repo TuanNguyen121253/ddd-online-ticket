@@ -28,8 +28,10 @@ ddd-online-ticket/
 ├── ddd-domain/                core entities and repository interfaces
 ├── ddd-infrastructure/        MySQL, Redis and Redisson adapters
 ├── environment/               Docker Compose stack (MySQL, Redis, Prometheus, Grafana, ELK)
-├── performance-tests/         load test scripts
-│   └── reports/               raw load test output (large files stay out of Git)
+├── performance-tests/         load test scripts and plans
+│   ├── vegeta/                fixed-rate benchmarks and ignored reports
+│   ├── jmeter/plans/          stock deduction and lecture plans
+│   └── k6/                    optional ramp scripts
 └── docs/
     ├── README.md              this map
     ├── 00-product/                 WHAT we build and how good it must be
@@ -71,7 +73,7 @@ ddd-online-ticket/
 | Can it be generated from code (API schema, table definitions, class list)? | Generate it; document only intent and rules |
 | Is it a command or rule an agent applies on every change? | Use `AGENTS.md` for activation and `agents/AGENTS.md` for project rules |
 | Does another document already cover it? | Link to it |
-| Is it a scratch note or raw test output? | Keep it out of `docs/` (raw test output goes in `performance-tests/reports/`) |
+| Is it a scratch note or raw test output? | Store raw output in the tool’s ignored `reports/` folder under `performance-tests/` |
 | Would a developer or agent make a wrong decision without it? | Write it, using step 2 |
 
 ### Step 2: which folder? The first "yes" wins.
@@ -176,6 +178,7 @@ Reserved for future architecture decision records.
 - [Vegeta plotting bottlenecks](./05-performance-testing/load-generator-vegeta-plot-bottleneck-guide.md)
 - [Tool installation](./05-performance-testing/load-testing-installation-setup.md)
 - [Load testing methodology](./05-performance-testing/load-testing-methodology.md)
+- [Runnable JMeter and Vegeta plans](../performance-tests/README.md)
 - [Performance testing architecture (Claude)](./05-performance-testing/performance-testing-architecture-guideline-claude.md)
 - [Performance testing architecture (Gemini)](./05-performance-testing/performance-testing-architecture-guideline-gemini.md)
 - [Ticket detail benchmark guide](./05-performance-testing/ticket-detail-benchmark-guide-gemini.md)

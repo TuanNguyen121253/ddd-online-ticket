@@ -20,7 +20,7 @@ ddd-online-ticket/
 ├── ddd-domain/                      <-- Isolated core business entities & repository contracts
 ├── ddd-infrastructure/              <-- MySQL JPA, Redis L2 cache & Redisson lock adapters
 ├── environment/                     <-- Docker Compose stack (MySQL, Redis, Prometheus, Grafana, Exporters)
-├── performance-tests/               <-- Vegeta & Grafana k6 load test scripts
+├── performance-tests/               <-- Vegeta, JMeter and optional Grafana k6
 └── docs/
     ├── README.md                    <-- This navigation map & documentation governance guide
     ├── 00-product/                  <-- WHAT we build and how fast/reliable it must be
@@ -62,7 +62,7 @@ ddd-online-ticket/
 | Can it be generated directly from code (full OpenAPI schema, DDL tables, class list)? | Generate it; document only the architectural intent and rules here. |
 | Is it a build, test, or formatting rule an AI agent runs on every code change? | Put it in [`AGENTS.md`](../AGENTS.md), not `docs/`. |
 | Does another document already cover it? | Link to the existing document instead of duplicating it. |
-| Is it a temporary scratch note or raw `.bin`/`.csv` test dump? | Keep it out of `docs/` (put raw reports in `performance-tests/reports/`). |
+| Is it a temporary scratch note or raw `.bin`/`.csv` test dump? | Keep it out of `docs/` (put raw reports in the tool’s ignored `reports/` folder). |
 | Would a developer or AI agent make a wrong architectural decision without it? | **Write it in `docs/` using Step 2 below.** |
 
 ### Step 2: Which folder? *(The first "Yes" wins)*

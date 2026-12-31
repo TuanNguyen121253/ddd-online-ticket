@@ -187,11 +187,11 @@ Stop the step test when any of these happens *(rule of thumb)*:
 
 A 30s run is fine for learning. It is too short to conclude from, because rare events may appear once or not at all.
 
-`../../performance-tests/claude-vegeta-load-test.sh` does the warm-up, the repeated runs and a summary CSV:
+The [Vegeta wrapper](../../performance-tests/vegeta/claude-vegeta-load-test.sh) handles warm-up, repeated runs and a summary CSV. Run it from the repository root.
 
 ```bash
-./claude-vegeta-load-test.sh
-RATES="1000 2000" RUNS=5 DURATION=180s ./claude-vegeta-load-test.sh
+bash performance-tests/vegeta/claude-vegeta-load-test.sh
+RATES="1000 2000" RUNS=5 DURATION=180s bash performance-tests/vegeta/claude-vegeta-load-test.sh
 ```
 
 On one machine, Vegeta competes with the app and MySQL for CPU. Above a few thousand RPS, use a second machine if you can.

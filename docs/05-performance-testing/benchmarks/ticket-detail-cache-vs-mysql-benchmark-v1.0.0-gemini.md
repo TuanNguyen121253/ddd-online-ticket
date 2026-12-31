@@ -5,9 +5,9 @@
 **Duration per Run:** 120 seconds (3 consecutive runs per rate tier)  
 **Target Endpoints:**
 * **Redis L2 Cache:** `GET http://localhost:1122/ticket/l2-cache/1/detail/1`
-  * `RATES="8000 10000 12000 15000" RUNS=3 DURATION=120s URL=http://localhost:1122/ticket/l2-cache/1/detail/1 ./performance-tests/claude-vegeta-load-test.sh`
+  * `RATES="8000 10000 12000 15000" RUNS=3 DURATION=120s URL=http://localhost:1122/ticket/l2-cache/1/detail/1 bash performance-tests/vegeta/claude-vegeta-load-test.sh`
 * **Direct MySQL (No Cache):** `GET http://localhost:1122/ticket/no-cache/1/detail/1`
-  * `RATES="2000 4000 6000" RUNS=3 DURATION=120s URL=http://localhost:1122/ticket/no-cache/1/detail/1 ./performance-tests/claude-vegeta-load-test.sh`
+  * `RATES="2000 4000 6000" RUNS=3 DURATION=120s URL=http://localhost:1122/ticket/no-cache/1/detail/1 bash performance-tests/vegeta/claude-vegeta-load-test.sh`
 
 ---
 

@@ -1,7 +1,9 @@
 # Load Testing Methodology (`ddd-online-ticket`)
 
 **Audience:** Developers, Performance Engineers & AI Coding Agents  
-**Scope:** Standardized load-testing workflow using Vegeta (`v12.13.0`), `performance-tests/claude-vegeta-load-test.sh`, and runtime correlation with `app.log` (`RuntimePoolMonitor`) and Grafana.  
+This guide covers Vegeta fixed-rate tests and JMeter stock deduction tests.
+Use the [Vegeta wrapper](../../performance-tests/vegeta/claude-vegeta-load-test.sh)
+and compare its output with `RuntimePoolMonitor` logs and Grafana.
 **Goal:** Produce repeatable, SLA-accurate throughput and tail-latency (`p50`, `p95`, `p99`, `max`) benchmarks without load-generator saturation or coordinated omission.
 
 ---
@@ -21,7 +23,7 @@ This project standardizes on **Vegeta (`v12.13.0`)** as its primary benchmark to
 
 ## 2. Standard Test Lifecycle (`claude-vegeta-load-test.sh`)
 
-Every benchmark executed by `./performance-tests/claude-vegeta-load-test.sh` follows a four-stage repeatable lifecycle:
+Every benchmark executed by `bash performance-tests/vegeta/claude-vegeta-load-test.sh` follows a four-stage repeatable lifecycle:
 
 1. **OS File Descriptor Raise (`ulimit -n 65535`):**
    * Raises the soft file descriptor limit for the shell and Vegeta child processes (`NOFILE=65535`) so high-rate socket bursts do not fail with `too many open files`.
@@ -82,7 +84,7 @@ Before executing high-RPS benchmarks (`>= 10,000 RPS`), verify the `[Config-*]` 
 ```bash
 LIVE=0 RATES="10000 12000 15000" RUNS=3 DURATION=120s \
 URL=http://localhost:1122/ticket/distributed-lock-l2-cache/1/detail/1 \
-./performance-tests/claude-vegeta-load-test.sh
+bash performance-tests/vegeta/claude-vegeta-load-test.sh
 ```
 
 ### Bounded-Worker High-RPS Benchmark (Recommended for `>= 15k RPS` & Virtual Threads)
@@ -90,7 +92,7 @@ URL=http://localhost:1122/ticket/distributed-lock-l2-cache/1/detail/1 \
 LIVE=0 VEGETA_CPUS=12 WORKERS=12 MAX_WORKERS=2000 MAX_CONNS=2000 \
 RATES="15000 20000 25000" RUNS=3 DURATION=120s \
 URL=http://localhost:1122/ticket/l1-l2-cache/1/detail/1 \
-./performance-tests/claude-vegeta-load-test.sh
+bash performance-tests/vegeta/claude-vegeta-load-test.sh
 ```
 
 ---
@@ -110,11 +112,13 @@ Correlate timestamps (`start` column in `summary.csv`) against `app.log` (`[Live
 
 ## Level 1 stock deduction JMeter plan
 
-These scenarios are planned. Run them against an isolated test database.
+Use the [Level 1 JMeter plan](../../performance-tests/jmeter/plans/stock-deduction-level1.jmx)
+and the [run instructions](../../performance-tests/README.md#jmeter-stock-deduction).
+Run these scenarios against an isolated test database. The GET changes inventory.
 Use one `ticket_item.id` and quantity `1` for all requests in a scenario.
 Set `stock_available` to 1,000 before each run and read it directly from
-MySQL afterward. Count JSON `true` and `false` bodies separately from HTTP
-failures. See the [API contract](../01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code).
+MySQL afterward. Count `true` and `false` in the JTL’s `stockDeducted` column
+for HTTP 200 samples. Count HTTP errors separately. See the [API contract](../01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code).
 
 | Threads | Loops per thread | Expected true | Expected false | Final stock |
 | --- | --- | --- | --- | --- |
