@@ -37,7 +37,7 @@ public class TicketOrderController {
     }
 
     /** stock deduction directly at database, deduction method is relative decrement, non-idempotence */
-    @GetMapping("/{ticketId}/{quantity}/database-non-idempotence")
+    @GetMapping("/learning/{ticketId}/{quantity}/database-non-idempotence")
     public boolean orderTicketDeductionNonIdempotenceAtDB(
             @PathVariable("ticketId") Long ticketId,
             @PathVariable("quantity") int quantity
@@ -46,7 +46,7 @@ public class TicketOrderController {
     }
 
     /** stock deduction directly at database, deduction method is compare and swap - CAS */
-    @GetMapping("/{ticketId}/{quantity}/database-compareandswap")
+    @GetMapping("/learning/{ticketId}/{quantity}/database-compareandswap")
     public boolean orderTicketDeductionCASAtDB(
             @PathVariable("ticketId") Long ticketId,
             @PathVariable("quantity") int quantity
@@ -56,7 +56,7 @@ public class TicketOrderController {
     }
 
     /** stock deduction with cache before database, deduction method is relative decrement, non-idempotence */
-    @GetMapping("/{ticketId}/{quantity}/cache-non-idempotence")
+    @GetMapping("/learning/{ticketId}/{quantity}/cache-non-idempotence")
     public boolean orderTicketDeductionNonIdempotenceWithCache(
             @PathVariable("ticketId") Long ticketId,
             @PathVariable("quantity") int quantity
@@ -65,7 +65,7 @@ public class TicketOrderController {
     }
 
     /** stock deduction with lua script before database, deduction method is relative decrement, non-idempotence */
-    @GetMapping("/{ticketId}/{quantity}/lua-non-idempotence")
+    @GetMapping("/learning/{ticketId}/{quantity}/lua-non-idempotence")
     public boolean orderTicketDeductionNonIdempotenceWithLua(
             @PathVariable("ticketId") Long ticketId,
             @PathVariable("quantity") int quantity
