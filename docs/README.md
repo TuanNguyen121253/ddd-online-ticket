@@ -43,7 +43,8 @@ ddd-online-ticket/
     │   └── benchmarks/
     ├── 06-team-guidelines/         HOW humans and AI agents work together
     ├── 07-runbooks/                WHAT to do when something breaks
-    └── 08-incidents/               WHAT broke and what we learned
+    ├── 08-incidents/               WHAT broke and what we learned
+    └── learning/                  Numbered walkthroughs and experiments
 ```
 
 ---
@@ -61,6 +62,7 @@ ddd-online-ticket/
 | `06-team-guidelines` | Developer setup, commit and tagging rules | Emergency steps | Team workflow changes |
 | `07-runbooks` | Symptoms, diagnostic commands, fixes | Design debates | A new symptom and fix are found |
 | `08-incidents` | Timeline, evidence, cause, actions | Blame or guesses presented as fact | After a failure or collapsed load test |
+| `learning` | Numbered walkthroughs and experiments | Production deployment records | A learning topic is documented |
 
 ---
 
@@ -199,3 +201,8 @@ Reserved for future architecture decision records.
 ### 08 · Incidents
 
 Reserved for future incident reports.
+
+### Learning
+
+- [0001 · Ticket order stock deduction](./learning/0001-ticket-order-stock-deduction.md)
+- [0002 · Add a MySQL column while the application is online](./learning/0002-add-a-mysql-column-online.md)
