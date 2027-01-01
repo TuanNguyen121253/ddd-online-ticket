@@ -1,6 +1,6 @@
 # JMeter stock deduction results
 
-The guarded MySQL decrement applied all 200 deductions in the reported run. The CAS variants applied fewer deductions, and Redis Lua followed by MySQL CAS applied only one or two. The comparison uses the reported final MySQL stock.
+The application logs show two distinct problems. With Redis GET and SET, different requests reused the same starting stock. With Lua, each request received a different starting stock, but the application called MySQL CAS out of order. An isolated Redis and MySQL check reproduced the resulting missed updates.
 
 ## Test setup
 
@@ -11,38 +11,59 @@ The guarded MySQL decrement applied all 200 deductions in the reported run. The 
 | Loops and requests | 2 loops, 1 request per thread per loop, 200 requests total |
 | Purchase attempts intended by the test | 100, with each thread submitting twice |
 | Starting MySQL stock and quantity per request | 1,000 in stock, 1 per request |
-| Starting Redis stock for cache-backed runs | Expected to match MySQL at 1,000. The starting Redis value was not captured in the supplied results. |
+| Starting Redis stock for cache-backed runs | Unknown for this 100-thread scenario |
 
-The order endpoints do not associate a purchase ID with the two requests. One successful deduction per thread would leave 900 tickets. The 200 HTTP requests can each deduct stock independently. The one-second setting does not establish elapsed run time or throughput.
+The endpoints have no purchase identifier to associate the two requests. One successful deduction per thread would leave 900 tickets. The 200 HTTP requests can each deduct stock independently. The one-second setting gives no elapsed run time or throughput.
 
-## Result matrix
+## What the evidence supports
 
-| Access path | Deduction strategy | Reported MySQL stock remaining | Deductions from 1,000 | Interpretation |
-| --- | --- | ---: | ---: | --- |
-| Direct MySQL | Guarded relative decrement | **800** | **200** | Each update subtracts from the current row while sufficient stock remains. |
-| Direct MySQL | CAS using a MySQL read | **800–999** stated range. Around **950** at the reported usual upper end of deductions. | **1–200** across the stated range. Usually up to about **50**. | Concurrent reads can produce the same expected stock. A stale CAS affects zero rows and the request ends without a retry. |
-| Redis GET and SET → MySQL | CAS using Redis stock before deduction | **800–999** stated range. About **970–980** when 20–30 deductions succeeded. | **1–200** across the stated range. Reported usual upper end **20–30**. | Separate Redis commands can lose counter updates. MySQL also rejects requests whose Redis snapshot does not match its row. |
-| Redis Lua → MySQL | CAS using Redis stock before deduction | **998–999** | **1–2** | Lua orders the Redis deductions. MySQL can receive them in a different order and reject a CAS needed by later requests. |
+| Deduction strategy | Verified behavior | MySQL stock for the 100-thread run |
+| --- | --- | --- |
+| Guarded relative decrement in MySQL | Each update subtracts from the current row if it has enough stock. In isolation, all 200 unit updates applied and left 800. | **800** was reported. |
+| CAS using a MySQL read | If two requests read 1,000, the first matching update leaves 999. The second still expects 1,000 and affects zero rows. The current service makes one attempt per request. | Unverified. |
+| Redis GET and SET followed by MySQL CAS | Requests can read the same Redis stock, write back the same decrement, and send duplicate expected values to MySQL. The local application log shows this overlap. | Unverified. |
+| Redis Lua followed by MySQL CAS | Lua gives each deduction its own expected stock. The local application log shows later deductions reaching the CAS call first and getting zero affected rows. | Unverified. One or two successful deductions were reproduced with specific update orders. |
 
-The wide CAS ranges are supplied scenario ranges. A run can also finish at 1,000 if every update fails. The usual upper ends are approximate observations. Establishing a throughput limit would require measured timings and repeat runs. The supplied results include no raw JMeter samples, timings, or exact build identifiers. The two cache-backed CAS rows describe the test variants reported here. The [current controller](../../../ddd-controller/src/main/java/com/ddd/controller/http/TicketOrderController.java) exposes the direct MySQL variants and cache-backed relative decrement variants.
+The earlier estimates of 50, 20–30, and 1–2 deductions were guesses about the JMeter outcome. The local logs contain examples from runs that used Redis stock of 10,000. No matching JMeter sample file or final stock snapshot was available for the 100-thread scenario. With 200 unit requests and no other writes, 800–1,000 is the arithmetic bound for MySQL stock starting at 1,000. Each successful update reduces it by one. The bound gives no expected success count for any variant.
 
-## Why the CAS variants apply fewer deductions
+The [checked-in controller](../../../ddd-controller/src/main/java/com/ddd/controller/http/TicketOrderController.java) exposes direct MySQL CAS and cache-backed relative decrements. The local logs capture the cache-backed CAS variants from a separate run.
 
-**Direct MySQL CAS.** If A and B both read 1,000, one update can change it to 999. The other update still expects 1,000 and affects zero rows. The next request that reads 999 can succeed, which explains why the total varies with how much requests overlap. With the relative decrement, both requests can deduct one unit because the condition checks whether the current stock is sufficient. [MySQL stock update predicates](../../../ddd-infrastructure/src/main/java/com/ddd/infrastructure/persistence/mapper/TicketOrderJPAMapper.java)
+## What happened in the local application log
 
-**Redis GET and SET followed by CAS.** Two requests can read the same Redis value and write back the same decrement, losing a counter update. They also submit the same expected stock to MySQL, where at most one can apply that particular transition. Redis and MySQL can drift further when requests reach MySQL out of order or a MySQL write fails after a Redis deduction. The observed 20–30 deductions do not identify Redis-to-MySQL latency as the cause. [Redis stock deduction code](../../../ddd-application/src/main/java/com/ddd/application/service/order/cache/StockOrderCacheService.java)
+These examples are from `app.log` on January 1, 2027, at UTC+07:00.
 
-**Redis Lua followed by CAS.** This example accounts for a final MySQL stock of 999 even though Redis applies both deductions.
+- **GET and SET, ticket 3.** At 17:11:55.512 and 17:11:55.516, two handlers each read Redis stock of 10,000 and calculated 9,999. Both then called MySQL CAS with expected stock 10,000. One of those handlers logged zero affected rows at 17:11:56.690. Two requests calculating the same new Redis value explain how separate GET and SET commands can lose a decrement. [Redis stock deduction code](../../../ddd-application/src/main/java/com/ddd/application/service/order/cache/StockOrderCacheService.java)
+- **Lua, ticket 4.** Lua produced consecutive transitions starting at 10,000. The repository logged the CAS calls below. The expected value comes from Redis before the request's deduction. [MySQL CAS predicate](../../../ddd-infrastructure/src/main/java/com/ddd/infrastructure/persistence/mapper/TicketOrderJPAMapper.java)
 
-| Step | Action | Redis stock | MySQL stock |
-| --- | --- | ---: | ---: |
-| 0 | Both stores start at 1,000. | 1,000 | 1,000 |
-| 1 | A runs Lua and receives expected stock 1,000. | 999 | 1,000 |
-| 2 | B runs Lua and receives expected stock 999. | 998 | 1,000 |
-| 3 | B reaches MySQL first. Its CAS expects 999 and affects zero rows. | 998 | 1,000 |
-| 4 | A reaches MySQL. Its CAS expects 1,000 and succeeds. | 998 | 999 |
+| Order in Redis | Redis transition | Time the CAS call was logged | MySQL result logged |
+| ---: | --- | --- | --- |
+| 1 | 10,000 → 9,999 | 17:11:55.045 | Affected-row count unavailable |
+| 2 | 9,999 → 9,998 | 17:11:55.043 | Zero rows |
+| 3 | 9,998 → 9,997 | 17:11:55.041 | Zero rows |
 
-B's rejected update was the step that would have moved MySQL from 999 to 998. Later requests can start from 998 or lower in Redis and continue to miss the MySQL predicate. This can happen even with a fast Lua script because request scheduling and database execution are separate from Redis script execution. The stock counts alone do not establish that Lua was slower than GET and SET.
+The call timestamps show that the application handed the third deduction to the repository before the first. The zero-row warnings confirm that the second and third attempts did not change MySQL. The logs give no MySQL lock or commit order and no separate timings for Lua and GET/SET. Comparing the speed of the Redis methods requires those timings.
+
+## Why MySQL stock can stop falling
+
+The CAS for B expects the stock that A would leave behind. If B runs first, MySQL can reject it while plenty of stock remains. After A succeeds, the update needed to move stock from 999 to 998 has already failed. Redis has moved past it, so the next request can expect 998 while MySQL is still at 999.
+
+```text
+Redis order    A: 1,000 → 999    B: 999 → 998    C: 998 → 997
+MySQL order    B: rejected      A: 1,000 → 999  C: rejected
+Final stock    Redis 997        MySQL 999
+```
+
+The isolated check used the repository's Lua script and equivalent SQL from the JPA mapper in disposable Redis 8.12.1 and MySQL 8.0.46 containers. The check deliberately chose the order of the SQL calls.
+
+| Isolated scenario | MySQL CAS order | Affected rows in that order | Final Redis | Final MySQL |
+| --- | --- | --- | ---: | ---: |
+| GET/SET overlap. A and B both read 1,000. | A, B | 1, 0 | 999 | 999 |
+| Lua. Both stores start at 1,000. | A, B | 1, 1 | 998 | 998 |
+| Lua. B arrives before A. | B, A, C | 0, 1, 0 | 997 | 999 |
+| Lua. C arrives before B. | A, C, B, D | 1, 0, 1, 0 | 996 | 998 |
+| Lua. Redis starts at 990 and MySQL starts at 1,000. | A, B | 0, 0 | 988 | 1,000 |
+
+Ordering and starting stock both matter. Lua can produce consecutive values correctly while MySQL rejects them because the requests arrive in a different order or the counters were already out of sync.
 
 ## What to capture on the next run
 
