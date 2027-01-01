@@ -80,17 +80,22 @@ public class TicketOrderAppServiceImpl implements TicketOrderAppService {
 
     private boolean checkCacheAndDeduct(Long ticketId, int quantity, CacheExecutionMode cacheExecutionMode) {
         try {
-            int oldStockAvailable = 0;
+            int cacheDeductionResult = 0;
             if (cacheExecutionMode.equals(CacheExecutionMode.STANDARD)) {
-                oldStockAvailable = stockOrderCacheService.decreaseStockCache(ticketId, quantity);
+                cacheDeductionResult = stockOrderCacheService.decreaseStockCache(ticketId, quantity);
             } else if (cacheExecutionMode.equals(CacheExecutionMode.LUA_SCRIPT)) {
-                oldStockAvailable = stockOrderCacheService.decreaseStockCacheByLUA(ticketId, quantity);
+                cacheDeductionResult = stockOrderCacheService.decreaseStockCacheByLUA(ticketId, quantity);
             }
-            if (oldStockAvailable == 0) {
-                log.info("Stock not available for ticketId={}, stockAvailable={}, order quantity={}", ticketId, oldStockAvailable, quantity);
+            if (cacheDeductionResult == 0) {
+                log.debug("Stock cache rejected deduction ticketId={} quantity={} mode={}", ticketId, quantity, cacheExecutionMode);
                 return false;
             }
-            return ticketOrderDomainService.decreaseStockLevel1(ticketId, quantity);
+            boolean databaseDeducted = ticketOrderDomainService.decreaseStockLevel1(ticketId, quantity);
+            if (!databaseDeducted) {
+                log.warn("Stock deducted in Redis but MySQL updated no rows ticketId={} quantity={} mode={}",
+                        ticketId, quantity, cacheExecutionMode);
+            }
+            return databaseDeducted;
         } catch (PessimisticLockException e) {
             // The boolean result does not distinguish lock failure from low stock.
             log.warn("Pessimistic Locking failed for ticketId={}", ticketId);
