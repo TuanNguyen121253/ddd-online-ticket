@@ -98,6 +98,10 @@ The failure branch also applies to the separate GET and SET route. Mixing cache-
 
 Two submissions of the same purchase can each complete the Lua script and the MySQL update. Redis executes the scripts independently because neither submission carries a purchase identifier.
 
+## What the JMeter comparison showed
+
+The direct guarded decrement reached 200 deductions. Direct CAS lost attempts to stale reads. In the reported cache-backed CAS variants, Lua serialized the Redis deductions, but MySQL could receive them out of order. A rejected transition could then leave later requests with expected stock values below the MySQL stock. The [JMeter result matrix](../05-performance-testing/benchmarks/jmeter-stock-deduction-results.md) records the counts and walks through that sequence.
+
 ## Possible solutions
 
 **Deduplicate purchase attempts.** Assign each intended purchase an idempotency key, and reuse it on retries. Enforce uniqueness for the key in MySQL, and record the outcome in the same transaction as the stock deduction. A retry can then return the recorded outcome. A version column serves a different purpose. Comparing and incrementing it detects stale updates, and a repeated request can still deduct again if it reads the new version.

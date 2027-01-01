@@ -173,6 +173,7 @@ Reserved for future architecture decision records.
 
 ### 05 · Performance testing
 
+- [JMeter stock deduction results](./05-performance-testing/benchmarks/jmeter-stock-deduction-results.md)
 - [v1.0.0 · Redis vs MySQL (Claude)](./05-performance-testing/benchmarks/ticket-detail-cache-vs-mysql-benchmark-v1.0.0-claude.md)
 - [v1.0.0 · Redis vs MySQL (Gemini)](./05-performance-testing/benchmarks/ticket-detail-cache-vs-mysql-benchmark-v1.0.0-gemini.md)
 - [v1.1.0 · Distributed locking and Tomcat](./05-performance-testing/benchmarks/v1.1.0-ticket-detail-distributed-lock-cache-tomcat-benchmark.md)
