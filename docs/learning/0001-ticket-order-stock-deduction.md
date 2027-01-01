@@ -17,6 +17,10 @@ The application reads MySQL first. If the read shows enough stock, the update su
 
 If two requests both read `1000`, their updates can both succeed. MySQL serializes the writes to that row. The first write changes `1000 → 999`, and the second changes `999 → 998`. With one ticket left, only the first update can deduct it. The pre-read adds a round trip and can become stale while the requests wait to update the row.
 
+### Duplicate deductions on retries
+
+A client can retry after MySQL commits but the response is lost. A double-click can also submit the same purchase twice. Since the endpoint has no purchase identifier, each request can deduct stock while enough remains. One intended purchase can consume two units, so the item can appear sold out early. The MySQL stock predicate prevents the counter from going below zero for positive quantities.
+
 ## 2. MySQL compare-and-swap
 
 `GET /orders/learning/1/1/database-compareandswap`
@@ -40,9 +44,11 @@ sequenceDiagram
 
 The race is between the read and the update. The conditional write detects it and rejects B's stale update. A later identical request can read `999` and deduct to `998`, so CAS still allows repeated deductions at the API level.
 
-**Why stock previously went straight to zero.** The repository logged `ticketId=1, oldStockAvailable=1000, orderQuantity=1` but passed `oldStockAvailable` as the quantity. The first matching update calculated `1000 - 1000`. The current repository passes `orderQuantity`, so the same first update calculates `1000 - 1`.
+### CAS conflicts can leave stock unsold
 
-## 3. Redis GET and SET followed by MySQL
+The service returns `false` after a CAS mismatch without rereading and retrying. In the example above, one deduction fails even though `999` tickets remain. Under load, these conflicts can reduce the number of successful deductions while stock is still available.
+
+## 3. Use Redis GET and SET followed by MySQL
 
 `GET /orders/learning/3/1/cache-non-idempotence`
 
@@ -68,6 +74,10 @@ sequenceDiagram
 
 Both requests can return `true`. Redis loses one deduction because both requests write the same result from the same starting value. MySQL still checks stock when it applies each write.
 
+### Lost cache updates and duplicate purchases
+
+The Redis read-modify-write race can affect two distinct purchases, as the diagram shows. Replaying the same purchase introduces a separate problem because MySQL can apply another deduction.
+
 ## 4. Redis Lua followed by MySQL
 
 `GET /orders/learning/3/1/lua-non-idempotence`
@@ -84,11 +94,21 @@ flowchart LR
 
 The failure branch also applies to the separate GET and SET route. Mixing cache-backed and database-only routes for the same item can also make the counters diverge because database-only deductions skip Redis.
 
-## Reading the JMeter results
+### Duplicate purchases can still deduct twice
 
-- **Use a positive quantity.** These learning routes accept a Java `int` without a positive-quantity check. A negative quantity can increase stock. The routes use GET and carry no purchase identifier, so retries can deduct again.
-- **Check the item and the starting values.** Startup warmup attempts to populate Redis for items `3` and `4` using the ticket-detail cache service. The Redis stock key can be absent for other items such as `1`. With a missing key, the Java GET path fails while unboxing the value, and the Lua path fails when comparing the missing stock with the quantity. The application catches the errors and returns `false`.
-- **Count response bodies.** HTTP 200 can carry either `true` or `false`. For the CAS route, `false` can mean a stale read, insufficient stock, or a caught error. With 200 threads and two loops, one sampler per loop makes 400 attempts. If only 145 return `true` for quantity 1 and there are no other writes, MySQL stock falls from `1000` to `855`. There is no once-per-user rule.
+Two submissions of the same purchase can each complete the Lua script and the MySQL update. Redis executes the scripts independently because neither submission carries a purchase identifier.
+
+## Possible solutions
+
+**Deduplicate purchase attempts.** Assign each intended purchase an idempotency key, and reuse it on retries. Enforce uniqueness for the key in MySQL, and record the outcome in the same transaction as the stock deduction. A retry can then return the recorded outcome. A version column serves a different purpose. Comparing and incrementing it detects stale updates, and a repeated request can still deduct again if it reads the new version.
+
+**Serialize the cache and database steps when ordering matters.** A proposed synchronous approach is to use one Redisson lock per ticket item across all participating writers.
+
+1. Acquire the lock before accessing Redis, with a bounded wait. If acquisition times out, return before changing stock.
+2. Check and deduct Redis stock, then perform the MySQL deduction. For CAS, pass the Redis stock from before the deduction as the expected MySQL value.
+3. Keep the lock until the MySQL operation finishes, including its commit or rollback, and release it in a `finally` block.
+
+The wait limit controls how long a request waits to acquire the lock. The lock must remain valid through the database operation for requests to stay serialized. A MySQL failure after a Redis deduction still requires reconciliation. [Redisson locks](https://redisson.pro/docs/data-and-services/locks-and-synchronizers/)
 
 ## Source code
 
