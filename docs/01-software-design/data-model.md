@@ -44,5 +44,5 @@ Source: `ddd-domain/src/main/java/com/ddd/domain/model/entity/TicketDetail.java`
 
 ## 4. Before the booking work starts
 
-- Stock is a plain column with no version column. Overselling protection still has to be designed.
+- Level 1 conditionally updates `ticket_item.stock_available` and `updated_at` by primary key. The stock predicate guards positive deductions under concurrent writes. The operation does not insert order rows or use the existing consumer-oriented `idempotency_key` table. See the [API contract](api-contract.md#5-level-1-stock-deduction-experimental-from-code) for the proposed HTTP retry contract.
 - Money types differ: `BIGINT` for tickets, `DECIMAL(10,3)` for orders, `DECIMAL(16,3)` for payments.

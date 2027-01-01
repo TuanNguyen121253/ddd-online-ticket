@@ -13,7 +13,7 @@ reusing it. See [cache consistency](docs/02-system-design/cache/multi-level-cach
 
 The four benchmark routes below isolate the cost of MySQL, Redis, distributed locking and local caching. On the two locked benchmark paths, a request that times out waiting for the lock and still finds no cached value receives HTTP 503.
 
-The experimental `GET /orders/{ticketId}/{quantity}/level1` route is in development. **Calling it changes inventory.** It returns a boolean from a conditional stock update. Order creation and reservation guarantees remain separate work.
+The experimental `GET /orders/{ticketId}/{quantity}/level1` route is in development. **Calling it changes inventory.** It returns a boolean from a conditional stock update. A retry can deduct again. See the [API contract and proposed fixes](docs/01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code). Order creation and reservation guarantees remain separate work.
 
 ## Measured Benchmark Progression (12-CPU Single Host)
 
@@ -38,7 +38,7 @@ ddd-online-ticket/
 ├── ddd-domain/             # Core entities (TicketDetail), repository interfaces, and domain services
 ├── ddd-infrastructure/     # MySQL JPA persistence, RedisTemplate config, Redisson distributed lock adapters
 ├── environment/            # Docker Compose stack (MySQL, Redis, Prometheus, Grafana, Exporters, ELK)
-├── performance-tests/      # Vegeta load test automation scripts and reports
+├── performance-tests/      # Vegeta benchmarks, JMeter lecture plans and optional k6 scripts
 ├── AGENTS.md               # Repository-wide Codex preflight and project instructions
 ├── agents/                 # AI coding agent conventions and project guardrails (AGENTS.md)
 ├── docs/                   # Architecture, system design, observability guides, runbooks, and benchmarks
@@ -61,7 +61,7 @@ ddd-start
 * **Data & Caching:** MySQL 8.0 (`HikariCP`), Redis 8.12.1 (`Lettuce` + `Jackson2JsonRedisSerializer`), Guava `Cache` (L1), Redisson 3.17.1 (`RLock`)
 * **Fault Tolerance:** Resilience4j 2.3.0 (`RateLimiter`, `CircuitBreaker`)
 * **Observability & Logging:** Spring Boot Actuator, Micrometer, Prometheus `v3.16.0`, Grafana `13.3.2`, ELK Stack `7.17.25` (`Elasticsearch`, `Logstash`, `Kibana` + `logstash-logback-encoder`)
-* **Load Testing:** Vegeta `v12.13.0`, `jq`
+* **Load Testing:** Vegeta `v12.13.0` with `jq`, Apache JMeter for stock tests
 
 ---
 
@@ -71,7 +71,7 @@ ddd-start
 * Java 21+ (managed via [SDKMAN!](https://sdkman.io "SDKMAN official website"))
 * Maven 3.9+
 * Docker & Docker Compose
-* Vegeta `v12.13.0` and `jq` *(optional, for running load tests)*
+* Vegeta `v12.13.0` and `jq` for read benchmarks, or JMeter for stock tests *(optional)*
 
 ### 1. Start Backing Services & Observability Stack
 ```bash
@@ -98,7 +98,7 @@ curl -fsS http://localhost:1122/actuator/health
 curl -fsS http://localhost:1122/ticket/1/detail/1
 ```
 
-Use the [load testing guide](performance-tests/README.md) for a short Vegeta run or a k6 ramp.
+Use the [load testing guide](performance-tests/README.md) for a short Vegeta run or the JMeter stock deduction exercise.
 
 ---
 

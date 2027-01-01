@@ -85,7 +85,7 @@ curl -s http://localhost:1122/actuator/circuitbreakers | jq
 
 ## 3. Monitoring Live Load Tests (`app.log` Telemetry)
 
-During Vegeta runs (`./performance-tests/claude-vegeta-load-test.sh`), `RuntimePoolMonitor` samples peak thread/connection usage every **100ms** and writes a **`[Live]`** summary line every **1 second** while traffic is active:
+During Vegeta runs (`bash performance-tests/vegeta/claude-vegeta-load-test.sh`), `RuntimePoolMonitor` samples peak thread/connection usage every **100ms** and writes a **`[Live]`** summary line every **1 second** while traffic is active:
 
 ```bash
 tail -f app.log | grep -E "\[(Live|Alert)\]"

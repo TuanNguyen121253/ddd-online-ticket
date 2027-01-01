@@ -15,4 +15,6 @@ public interface RedisInfrasService {
     // int
     void setInt(String key, int value);
     int getInt(String key);
+
+    RedisTemplate<String, Object> getRedisTemplate();
 }

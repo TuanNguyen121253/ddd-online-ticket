@@ -1,7 +1,9 @@
 # Load Testing Methodology (`ddd-online-ticket`)
 
 **Audience:** Developers, Performance Engineers & AI Coding Agents  
-**Scope:** Standardized load-testing workflow using Vegeta (`v12.13.0`), `performance-tests/claude-vegeta-load-test.sh`, and runtime correlation with `app.log` (`RuntimePoolMonitor`) and Grafana.  
+This guide covers Vegeta fixed-rate tests and JMeter stock deduction tests.
+Use the [Vegeta wrapper](../../performance-tests/vegeta/claude-vegeta-load-test.sh)
+and compare its output with `RuntimePoolMonitor` logs and Grafana.
 **Goal:** Produce repeatable, SLA-accurate throughput and tail-latency (`p50`, `p95`, `p99`, `max`) benchmarks without load-generator saturation or coordinated omission.
 
 ---
@@ -21,7 +23,7 @@ This project standardizes on **Vegeta (`v12.13.0`)** as its primary benchmark to
 
 ## 2. Standard Test Lifecycle (`claude-vegeta-load-test.sh`)
 
-Every benchmark executed by `./performance-tests/claude-vegeta-load-test.sh` follows a four-stage repeatable lifecycle:
+Every benchmark executed by `bash performance-tests/vegeta/claude-vegeta-load-test.sh` follows a four-stage repeatable lifecycle:
 
 1. **OS File Descriptor Raise (`ulimit -n 65535`):**
    * Raises the soft file descriptor limit for the shell and Vegeta child processes (`NOFILE=65535`) so high-rate socket bursts do not fail with `too many open files`.
@@ -82,7 +84,7 @@ Before executing high-RPS benchmarks (`>= 10,000 RPS`), verify the `[Config-*]` 
 ```bash
 LIVE=0 RATES="10000 12000 15000" RUNS=3 DURATION=120s \
 URL=http://localhost:1122/ticket/distributed-lock-l2-cache/1/detail/1 \
-./performance-tests/claude-vegeta-load-test.sh
+bash performance-tests/vegeta/claude-vegeta-load-test.sh
 ```
 
 ### Bounded-Worker High-RPS Benchmark (Recommended for `>= 15k RPS` & Virtual Threads)
@@ -90,7 +92,7 @@ URL=http://localhost:1122/ticket/distributed-lock-l2-cache/1/detail/1 \
 LIVE=0 VEGETA_CPUS=12 WORKERS=12 MAX_WORKERS=2000 MAX_CONNS=2000 \
 RATES="15000 20000 25000" RUNS=3 DURATION=120s \
 URL=http://localhost:1122/ticket/l1-l2-cache/1/detail/1 \
-./performance-tests/claude-vegeta-load-test.sh
+bash performance-tests/vegeta/claude-vegeta-load-test.sh
 ```
 
 ---
@@ -107,3 +109,30 @@ Correlate timestamps (`start` column in `summary.csv`) against `app.log` (`[Live
    * `jvm(systemCpu=98–100%)` while `jvm(cpu=6–15%)` indicates that Vegeta + Docker + Spring Boot are competing for CPU on the same host, starving JVM/Redis threads.
 4. **Periodic 10-Second Latency Spikes:**
    * Brief 1–2s queue spikes every 10s correspond to Prometheus's scrape interval (`10s` in `environment/prometheus/prometheus.yml`) and minor G1GC cycles (`gcMs` in `[Live]`).
+
+## Level 1 stock deduction JMeter plan
+
+Use the [Level 1 JMeter plan](../../performance-tests/jmeter/plans/stock-deduction-level1.jmx)
+and the [run instructions](../../performance-tests/README.md#jmeter-stock-deduction).
+Run these scenarios against an isolated test database. The GET changes inventory.
+Use one `ticket_item.id` and quantity `1` for all requests in a scenario.
+Set `stock_available` to 1,000 before each run and read it directly from
+MySQL afterward. Count `true` and `false` in the JTL’s `stockDeducted` column
+for HTTP 200 samples. Count HTTP errors separately. See the [API contract](../01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code).
+
+| Threads | Loops per thread | Expected true | Expected false | Final stock |
+| --- | --- | --- | --- | --- |
+| 200 | 2 | 400 | 0 | 600 |
+| 200 | 3 | 600 | 0 | 400 |
+| 200 | 6 | 1,000 | 200 | 0 |
+
+The table assumes every request completes and no database error occurs.
+Use a short ramp-up for the same-item contention test. Compare p95 and p99
+latency with MySQL row-lock waits, connection-pool metrics and application
+logs. The boolean response alone cannot identify a database failure.
+
+For the retry check, send the same logical purchase twice with enough
+stock. The existing endpoint can reduce stock from 1,000 to 998. Once
+idempotency is implemented, replay the same key sequentially and
+concurrently. Expect the same outcome and stock of 999. As a control,
+send two distinct keys and expect stock of 998.

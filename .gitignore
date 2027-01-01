@@ -47,8 +47,16 @@ application-local.properties
 environment/data/*
 environment/mysqld-exporter/.my.cnf
 
-## Ignore large benchmark output files (*.bin, *.html, *.json)
-performance-tests/reports/
+## Local load-test reports
+/performance-tests/reports/
+/performance-tests/vegeta/reports/
+/performance-tests/k6/reports/
+/performance-tests/jmeter/reports/
+/performance-tests/jmeter/**/*.jtl
+
+## JMeter is installed locally. Track the plans and fixtures under plans/.
+/performance-tests/jmeter/*
+!/performance-tests/jmeter/plans/
 
 ## log
 *.log

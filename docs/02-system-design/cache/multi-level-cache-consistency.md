@@ -557,7 +557,9 @@ A cached stock count is useful for displaying approximate availability, but it m
 
 Two users can read the same cached value and attempt to buy the last ticket at the same time. Monotonic reads do not serialize those purchases and do not prevent overselling.
 
-The purchase/reservation operation needs an atomic write-side rule. For example:
+The experimental [Level 1 endpoint](../../01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code) updates MySQL without evicting Redis or Guava entries or advancing the version exposed in cached responses. Detail reads can therefore serve older stock after a successful deduction.
+
+A purchase or reservation needs an atomic write-side rule. For example:
 
 ```sql
 UPDATE ticket_inventory

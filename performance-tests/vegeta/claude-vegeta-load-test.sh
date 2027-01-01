@@ -4,15 +4,15 @@
 # Written for vegeta 12.13.0.
 #
 # Examples:
-#   ./performance-tests/claude-vegeta-load-test.sh
-#   RATES="5000 8000 120000" RUNS=4 DURATION=120s URL=http://localhost:1122/ticket/l2-cache/1/detail/1 ./performance-tests/claude-vegeta-load-test.sh
-#   URL=http://localhost:1122/ticket/l2-cache/1/detail/1 ./performance-tests/claude-vegeta-load-test.sh
+#   bash performance-tests/vegeta/claude-vegeta-load-test.sh
+#   RATES="5000 8000 12000" RUNS=4 DURATION=120s URL=http://localhost:1122/ticket/l2-cache/1/detail/1 bash performance-tests/vegeta/claude-vegeta-load-test.sh
+#   URL=http://localhost:1122/ticket/l2-cache/1/detail/1 bash performance-tests/vegeta/claude-vegeta-load-test.sh
 
 # Sample with GOMAXPROCS and workers
 # VEGETA_CPUS=12 WORKERS=12 MAX_WORKERS=2000 MAX_CONNS=2000 \
 # RATES="15000 20000 25000" RUNS=3 DURATION=120s \
 # URL=http://localhost:1122/ticket/distributed-lock-l2-cache/1/detail/1 \
-# ./performance-tests/claude-vegeta-load-test.sh
+# bash performance-tests/vegeta/claude-vegeta-load-test.sh
 
 # NOTE: LIVE=1 for RATES <= 8000, LIVE=0 for RATES >= 9000. If LIVE=1 for RATES >=9000,
 #   Node Exporter: Sys Load, tasks running or waiting per core > 200%

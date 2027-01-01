@@ -16,7 +16,7 @@ Review notes from the original index merge.
 | 6   | ADR 001 "planned", with new rationale | Your original index listed it as a file | Linked, original description |
 | 7   | One status for documents and features | A written design does not prove built code | Two separate statuses |
 | 8   | Resilience4j listed as between processes | It is a library inside the JVM | Question 6 asks about runtime behavior |
-| 9   | Raw reports in `performance-tests/reports/` | The script writes to `results/` | `results/` |
+| 9   | Raw benchmark output location | Earlier draft paths differed from the wrapper | Current runs use `performance-tests/vegeta/reports/` |
 | 10  | "Maven" in the tree | No build tool has been shown to me | "rules and commands" |
 | 11  | No roadmap, though `00-product` promises one | Broken promise | `00-product/roadmap.md` added |
 | 12  | No reading order | Newcomers and agents must guess | "Start here" table |

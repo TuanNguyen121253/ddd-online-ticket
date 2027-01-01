@@ -51,11 +51,12 @@ sudo sysctl -w net.ipv4.ip_local_port_range="1024 65535"
 1. **Wait 60 seconds** after any previous heavy test so leftover `TIME_WAIT` sockets clear.
 2. **Run with `LIVE=0`** to bypass `jq`, `jaggr`, and `jplot`:
    ```bash
-   LIVE=0 ./performance-tests/claude-vegeta-load-test.sh
+   LIVE=0 bash performance-tests/vegeta/claude-vegeta-load-test.sh
    ```
 3. **Monitor live in Grafana (`http://localhost:3000`, refresh `5s`)** without terminal rendering overhead.
 4. **Generate the terminal report and static HTML chart after the test finishes:**
    ```bash
-   vegeta report performance-tests/reports/<your-test-file>.bin
-   vegeta plot performance-tests/reports/<your-test-file>.bin > performance-tests/reports/<your-test-file>.html
+   run_dir=performance-tests/vegeta/reports/20261231-120000
+   vegeta report "$run_dir/rps1000-run1.bin"
+   vegeta plot "$run_dir/rps1000-run1.bin" > "$run_dir/rps1000-run1.html"
    ```

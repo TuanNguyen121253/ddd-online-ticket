@@ -12,7 +12,7 @@ Before pushing to a public or private GitHub repository, verify that local runti
 git status
 ```
 
-* Confirm **`app.log`**, **`app.log.*.gz`**, **`performance-tests/reports/`**, and **`environment/data/`** do **not** appear under untracked files.
+* Confirm **`app.log`**, **`app.log.*.gz`**, **`performance-tests/vegeta/reports/`**, **`performance-tests/jmeter/reports/`**, and **`environment/data/`** do **not** appear under untracked files.
 * Review your local commit history and annotated milestone tags:
   ```bash
   git log --oneline -n 10

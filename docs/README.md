@@ -28,8 +28,10 @@ ddd-online-ticket/
 ├── ddd-domain/                core entities and repository interfaces
 ├── ddd-infrastructure/        MySQL, Redis and Redisson adapters
 ├── environment/               Docker Compose stack (MySQL, Redis, Prometheus, Grafana, ELK)
-├── performance-tests/         load test scripts
-│   └── reports/               raw load test output (large files stay out of Git)
+├── performance-tests/         load test scripts and plans
+│   ├── vegeta/                fixed-rate benchmarks and ignored reports
+│   ├── jmeter/plans/          stock deduction and lecture plans
+│   └── k6/                    optional ramp scripts
 └── docs/
     ├── README.md              this map
     ├── 00-product/                 WHAT we build and how good it must be
@@ -41,7 +43,8 @@ ddd-online-ticket/
     │   └── benchmarks/
     ├── 06-team-guidelines/         HOW humans and AI agents work together
     ├── 07-runbooks/                WHAT to do when something breaks
-    └── 08-incidents/               WHAT broke and what we learned
+    ├── 08-incidents/               WHAT broke and what we learned
+    └── learning/                  Numbered walkthroughs and experiments
 ```
 
 ---
@@ -59,6 +62,7 @@ ddd-online-ticket/
 | `06-team-guidelines` | Developer setup, commit and tagging rules | Emergency steps | Team workflow changes |
 | `07-runbooks` | Symptoms, diagnostic commands, fixes | Design debates | A new symptom and fix are found |
 | `08-incidents` | Timeline, evidence, cause, actions | Blame or guesses presented as fact | After a failure or collapsed load test |
+| `learning` | Numbered walkthroughs and experiments | Production deployment records | A learning topic is documented |
 
 ---
 
@@ -71,7 +75,7 @@ ddd-online-ticket/
 | Can it be generated from code (API schema, table definitions, class list)? | Generate it; document only intent and rules |
 | Is it a command or rule an agent applies on every change? | Use `AGENTS.md` for activation and `agents/AGENTS.md` for project rules |
 | Does another document already cover it? | Link to it |
-| Is it a scratch note or raw test output? | Keep it out of `docs/` (raw test output goes in `performance-tests/reports/`) |
+| Is it a scratch note or raw test output? | Store raw output in the tool’s ignored `reports/` folder under `performance-tests/` |
 | Would a developer or agent make a wrong decision without it? | Write it, using step 2 |
 
 ### Step 2: which folder? The first "yes" wins.
@@ -119,7 +123,7 @@ This table is about the **software**. The index below is about the **documents**
 | Centralized logging (ELK Stack + Logback TCP) | Implemented | `environment/docker-compose-dev.yml` + `logback-spring.xml` (`pre-ticket-*`) |
 | Version-aware ticket reads | Implemented | Optional `version` on `GET /ticket/{ticketId}/detail/{detailId}` and a five-minute local cache |
 | Cross-instance L1 invalidation (Redis Pub/Sub) | Planned | Local expiry and client version checks do not broadcast updates |
-| Stock deduction | In development | Level 1 uses a conditional update. Full order processing remains planned |
+| Stock deduction | Experimental | [Level 1 API and known risks](./01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code). Full order processing remains planned. |
 | Multiple app instances | Setup documented | [NGINX guide](./04-devops-observability/high-consistency/multi-instance-nginx-setup.md) |
 
 ---
@@ -169,6 +173,7 @@ Reserved for future architecture decision records.
 
 ### 05 · Performance testing
 
+- [JMeter stock deduction results](./05-performance-testing/benchmarks/jmeter-stock-deduction-results.md)
 - [v1.0.0 · Redis vs MySQL (Claude)](./05-performance-testing/benchmarks/ticket-detail-cache-vs-mysql-benchmark-v1.0.0-claude.md)
 - [v1.0.0 · Redis vs MySQL (Gemini)](./05-performance-testing/benchmarks/ticket-detail-cache-vs-mysql-benchmark-v1.0.0-gemini.md)
 - [v1.1.0 · Distributed locking and Tomcat](./05-performance-testing/benchmarks/v1.1.0-ticket-detail-distributed-lock-cache-tomcat-benchmark.md)
@@ -176,6 +181,7 @@ Reserved for future architecture decision records.
 - [Vegeta plotting bottlenecks](./05-performance-testing/load-generator-vegeta-plot-bottleneck-guide.md)
 - [Tool installation](./05-performance-testing/load-testing-installation-setup.md)
 - [Load testing methodology](./05-performance-testing/load-testing-methodology.md)
+- [Runnable JMeter and Vegeta plans](../performance-tests/README.md)
 - [Performance testing architecture (Claude)](./05-performance-testing/performance-testing-architecture-guideline-claude.md)
 - [Performance testing architecture (Gemini)](./05-performance-testing/performance-testing-architecture-guideline-gemini.md)
 - [Ticket detail benchmark guide](./05-performance-testing/ticket-detail-benchmark-guide-gemini.md)
@@ -196,3 +202,8 @@ Reserved for future architecture decision records.
 ### 08 · Incidents
 
 Reserved for future incident reports.
+
+### Learning
+
+- [0001 · Ticket order stock deduction](./learning/0001-ticket-order-stock-deduction.md)
+- [0002 · Add a MySQL column while the application is online](./learning/0002-add-a-mysql-column-online.md)

@@ -1,8 +1,9 @@
-# Load Testing Tools Installation & Setup Guide (Vegeta & Grafana k6)
+# Load testing tools setup
 
 **Environment:** Ubuntu (24.04 / 26.04)  
 **Target Service:** `ddd-online-ticket` (`http://localhost:1122`)  
-**Purpose:** Install and verify **Vegeta** (for constant-rate CLI stress testing) and **Grafana k6** (for scripted, auto-ramping performance testing) to benchmark throughput (RPS), latency percentiles, and cache efficiency.
+Use Vegeta for fixed-rate read benchmarks and JMeter for the stock
+deduction exercise. k6 is available for optional ramp comparisons.
 
 ---
 
@@ -11,7 +12,8 @@
 | Tool | Type | Primary Use Case |
 | :--- | :--- | :--- |
 | **Vegeta** | CLI Constant-Rate Load Tester | Quick terminal attacks at a fixed request rate (`-rate=1000`) to find immediate breaking points and verify L1/L2 cache hits. |
-| **Grafana k6** | Scripted Performance Testing Engine | JavaScript-based load tests with automatic traffic ramping (`stages`), SLA pass/fail thresholds, and multi-step user flows. |
+| **Apache JMeter** | Thread-based test plans | Learn how thread count, ramp-up and loops affect stock attempts. |
+| **Grafana k6** | Scripted load testing | Optional ramp examples in [performance-tests/k6](../../performance-tests/k6/). |
 
 ---
 
@@ -27,7 +29,7 @@ ARCHIVE_DIR="$HOME/Downloads/local-engineering-workstation/archives/performance-
 ARCHIVE_FILE="${ARCHIVE_DIR}/vegeta_${VEGETA_VERSION}_linux_${ARCH}.tar.gz"
 
 mkdir -p "${ARCHIVE_DIR}"
-curl -fL "https://github.com/tsenart/vegeta/releases/download/v${VEGETA_VERSION}/vegeta_${VEGETA_VERSION}_linux_amd64.tar.gz" -o "${ARCHIVE_FILE}"
+curl -fL "https://github.com/tsenart/vegeta/releases/download/v${VEGETA_VERSION}/vegeta_${VEGETA_VERSION}_linux_${ARCH}.tar.gz" -o "${ARCHIVE_FILE}"
 
 # Extract directly to /usr/local/bin without removing the archive
 sudo tar -xzf "${ARCHIVE_FILE}" -C /usr/local/bin vegeta
@@ -40,7 +42,28 @@ vegeta -version
 
 ---
 
-## 3. Install Grafana k6 on Ubuntu
+## 3. Install Apache JMeter
+
+Download and extract the binary distribution from the
+[Apache JMeter download page](https://jmeter.apache.org/download_jmeter.cgi).
+Use the extracted `bin/jmeter` launcher with Java 21. If you already
+have the local copy under `performance-tests/jmeter/`, use
+`performance-tests/jmeter/bin/jmeter` from the repository root.
+
+```bash
+java -version
+jmeter -v
+```
+
+If the launcher asks for `JAVA_HOME`, set it to your Java 21
+installation directory before opening JMeter.
+
+Open the [Level 1 plan](../../performance-tests/jmeter/plans/stock-deduction-level1.jmx)
+and follow the [JMeter run instructions](../../performance-tests/README.md#jmeter-stock-deduction).
+Store your plans and required fixtures under `performance-tests/jmeter/plans/`.
+Git ignores the installation and local backups.
+
+## 4. Install Grafana k6 on Ubuntu (optional)
 
 Add the official Grafana k6 APT repository and install `k6`:
 
@@ -56,27 +79,22 @@ sudo apt-get update && sudo apt-get install -y k6
 
 # Verify installation
 k6 version
-`k6 v2.4.0 (commit/dd9395906d, go1.26.11, linux/amd64)`
 ```
 
 ---
 
-## 4. Prepare Test Directory & Git Ignore Rules
+## 5. Prepare output directories
 
-Create a dedicated directory in the project root to store future k6 scripts, Vegeta target lists, and ignore raw binary/HTML test reports:
+The Vegeta wrapper creates its report directory automatically. Use these
+ignored directories for raw results and generated dashboards.
 
 ```bash
-mkdir -p performance-tests/reports
-```
-
-Add the following line to your root `../../.gitignore` so large benchmark output files (`*.bin`, `*.html`, `*.json`) are not tracked by Git:
-```text
-performance-tests/reports/
+mkdir -p performance-tests/{vegeta,jmeter,k6}/reports
 ```
 
 ---
 
-## 5. Prerequisites Before Running Any Load Test
+## 6. Prerequisites Before Running Any Load Test
 
 1. **Raise Ubuntu Open File Limits (`ulimit`):** High-concurrency attacks (500+ RPS) open hundreds of concurrent TCP sockets. Ensure your terminal session allows enough open file descriptors:
    ```bash

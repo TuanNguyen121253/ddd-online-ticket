@@ -162,16 +162,17 @@ shape. Follow the [test isolation guidance](../performance-tests/README.md).
   ```
 * **Start Spring Boot Application:**
   * Run **`Java DDD Online Ticket`** (`com.ddd.StartApplication`, `-cp ddd-start`, working directory = repo root) from **IntelliJ IDEA**.
-* **Run Vegeta Load Tests (`performance-tests/claude-vegeta-load-test.sh`):**
+* **Run Vegeta Load Tests (`performance-tests/vegeta/claude-vegeta-load-test.sh`):**
   * Use `LIVE=0` for `RATES >= 9000` (`LIVE=1` only for `RATES <= 8000`).
   * The wrapper passes `-max-workers`. Check `vegeta attack -help` for support and set `MAX_WORKERS` to control the cap.
     ```bash
     LIVE=0 VEGETA_CPUS=12 WORKERS=12 MAX_CONNS=2000 \
     RATES="15000 20000 25000" RUNS=3 DURATION=120s \
     URL=http://localhost:1122/ticket/l1-l2-cache/1/detail/1 \
-    bash performance-tests/claude-vegeta-load-test.sh
+    bash performance-tests/vegeta/claude-vegeta-load-test.sh
     ```
   * *High-RPS Tip:* Before extreme RPS benchmarks, set `spring.jpa.show-sql: false` and `spring.jackson.serialization.indent-output: false` in `application.yml` to minimize I/O and serialization overhead.
+* **Run JMeter stock deduction tests:** Use [the local JMeter guide](../performance-tests/README.md#jmeter-stock-deduction) and the plans under `performance-tests/jmeter/plans/`. Keep installations and raw results out of Git.
 * **Verify Actuator, Tomcat, Prometheus & ELK Endpoints:**
   * Health: `curl -s http://localhost:1122/actuator/health | jq`
   * Tomcat Metrics: `curl -s http://localhost:1122/actuator/prometheus | grep tomcat_threads`
@@ -188,7 +189,7 @@ shape. Follow the [test isolation guidance](../performance-tests/README.md).
 2. **Cache Avalanche & Cache Penetration Protection:** Add L2 Redis TTL + random jitter (`3600s + 0–300s`) and short-TTL (`30–60s`) null sentinel caching (or a Redisson Bloom Filter) in `TicketDetailCacheService` (`loadAndCache` TODOs) so missing ticket IDs do not bypass caches to MySQL.
 3. **Cross-Instance L1 Cache Invalidation:** Introduce Redis Pub/Sub event broadcasting so multiple `ddd-online-ticket` instances evict stale Guava L1 entries immediately when ticket data changes.
 4. **Resilience4j Protection on Ticket Endpoints:** Apply tuned `@RateLimiter` and `@CircuitBreaker` policies to `TicketDetailController` to test graceful traffic shedding during flash-sale spikes.
-5. **High-Concurrency Flash-Sale Ordering & Inventory Deduction:** Build the ticket reservation/order write path without overselling (e.g., atomic Redis Lua stock decrement, distributed lock, or MySQL optimistic locking) paired with asynchronous order persistence via Kafka or RabbitMQ.
+5. **High-Concurrency Flash-Sale Ordering & Inventory Deduction:** The [experimental Level 1 write](../docs/01-software-design/api-contract.md#5-level-1-stock-deduction-experimental-from-code) conditionally deducts stock. Retry safety and the full reservation and order workflow remain planned.
 6. **Domain Isolation & Automated Testing:** Decouple JPA/Spring annotations from `ddd-domain` (`docs/01-software-design/domain-dependency-problem.md`) and add unit/integration test suites.
 
 ---
